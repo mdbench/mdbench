@@ -1,0 +1,1925 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>120s Spectral Predictor-Corrector &amp; Bayesian Sync Engine</title>
+  <style>
+    :root {
+      --bg-base: #06080f;
+      --bg-panel: #0d121d;
+      --bg-card: #131a29;
+      --border-subtle: rgba(148, 163, 184, 0.16);
+      --border-cyan: rgba(0, 240, 255, 0.36);
+      --border-purple: rgba(168, 85, 247, 0.42);
+      --border-emerald: rgba(16, 185, 129, 0.45);
+      --border-amber: rgba(245, 158, 11, 0.45);
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent-cyan: #00f0ff;
+      --accent-purple: #a855f7;
+      --accent-emerald: #10b981;
+      --accent-amber: #f59e0b;
+      --accent-rose: #f43f5e;
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --radius-sm: 6px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-base);
+      background-image:
+        radial-gradient(circle at 10% 8%, rgba(168, 85, 247, 0.12), transparent 36%),
+        radial-gradient(circle at 90% 12%, rgba(0, 240, 255, 0.10), transparent 38%),
+        radial-gradient(circle at 50% 95%, rgba(16, 185, 129, 0.08), transparent 40%);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.45;
+      min-height: 100vh;
+      padding: 14px;
+      overflow-x: hidden;
+    }
+
+    .app-shell {
+      max-width: 1440px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .diag-banner {
+      display: none;
+      background: rgba(244, 63, 94, 0.16);
+      border: 1px solid rgba(244, 63, 94, 0.55);
+      color: #fecdd3;
+      border-radius: var(--radius-md);
+      padding: 10px 14px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+    }
+
+    /* Header & Timer Cluster */
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      background: linear-gradient(145deg, rgba(13, 18, 29, 0.96), rgba(19, 26, 41, 0.94));
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 15px 18px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    .brand h1 {
+      font-size: clamp(1.12rem, 2.1vw, 1.48rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      background: linear-gradient(90deg, var(--accent-cyan), #e2e8f0 48%, var(--accent-purple) 82%, var(--accent-emerald));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .brand p {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .timer-cluster {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .timer-display {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      background: #080b13;
+      border: 1px solid var(--border-cyan);
+      border-radius: var(--radius-md);
+      padding: 8px 13px;
+      min-width: 205px;
+    }
+
+    .timer-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+    }
+
+    .timer-clock {
+      font-family: var(--font-mono);
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: var(--accent-cyan);
+    }
+
+    .timer-status {
+      font-size: 0.69rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent-emerald);
+    }
+
+    .timer-status.paused {
+      color: var(--accent-amber);
+    }
+
+    .timer-status.complete {
+      color: var(--accent-purple);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 5px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent-cyan), var(--accent-purple), var(--accent-emerald));
+      transition: width 0.08s linear;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    button {
+      font-family: var(--font-sans);
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-cyan);
+      background: rgba(0, 240, 255, 0.1);
+      color: var(--accent-cyan);
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    button:hover {
+      background: rgba(0, 240, 255, 0.2);
+      box-shadow: 0 0 14px rgba(0, 240, 255, 0.22);
+    }
+
+    button.active-speed {
+      background: rgba(16, 185, 129, 0.22);
+      border-color: var(--accent-emerald);
+      color: #6ee7b7;
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.25);
+    }
+
+    button.purple-btn {
+      border-color: var(--border-purple);
+      background: rgba(168, 85, 247, 0.14);
+      color: #d8b4fe;
+    }
+
+    button.purple-btn:hover {
+      background: rgba(168, 85, 247, 0.24);
+    }
+
+    button.emerald-btn {
+      border-color: var(--border-emerald);
+      background: rgba(16, 185, 129, 0.14);
+      color: #6ee7b7;
+    }
+
+    button.emerald-btn.off {
+      border-color: rgba(148, 163, 184, 0.3);
+      background: rgba(148, 163, 184, 0.08);
+      color: var(--text-secondary);
+    }
+
+    button.amber-btn {
+      border-color: var(--border-amber);
+      background: rgba(245, 158, 11, 0.14);
+      color: #fcd34d;
+    }
+
+    button.amber-btn.off {
+      border-color: rgba(148, 163, 184, 0.3);
+      background: rgba(148, 163, 184, 0.08);
+      color: var(--text-secondary);
+    }
+
+    /* KPI Telemetry Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(205px, 1fr));
+      gap: 11px;
+    }
+
+    .kpi-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .kpi-card.highlight-emerald {
+      border-color: var(--border-emerald);
+      background: linear-gradient(160deg, rgba(16, 185, 129, 0.09), var(--bg-panel));
+    }
+
+    .kpi-label {
+      font-size: 0.71rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-secondary);
+    }
+
+    .kpi-value {
+      font-family: var(--font-mono);
+      font-size: 1.28rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .kpi-sub {
+      font-size: 0.73rem;
+      color: var(--text-muted);
+    }
+
+    /* Controls Grid */
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(235px, 1fr));
+      gap: 11px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 13px 15px;
+    }
+
+    .control-item {
+      background: var(--bg-card);
+      border: 1px solid rgba(148, 163, 184, 0.1);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .control-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.77rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .control-num {
+      font-family: var(--font-mono);
+      color: var(--accent-cyan);
+      font-size: 0.82rem;
+      white-space: nowrap;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 5px;
+      background: #1e293b;
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: var(--accent-cyan);
+      box-shadow: 0 0 9px rgba(0, 240, 255, 0.75);
+      cursor: pointer;
+    }
+
+    .control-hint {
+      font-size: 0.69rem;
+      color: var(--text-muted);
+    }
+
+    /* Workspace Grid */
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: 1.65fr 1fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 1040px) {
+      .workspace-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .panel-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel-title {
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .panel-desc {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+    }
+
+    .canvas-box {
+      position: relative;
+      width: 100%;
+      height: 360px;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      background: #05070d;
+      border: 1px solid rgba(148, 163, 184, 0.14);
+    }
+
+    .canvas-box.compact {
+      height: 195px;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .legend-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 11px;
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+    }
+
+    .legend-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      display: inline-block;
+    }
+
+    /* Bayesian Posterior Card */
+    .bayes-card {
+      background: var(--bg-card);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+      border-radius: var(--radius-md);
+      padding: 11px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .prob-bar-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.77rem;
+      font-weight: 600;
+    }
+
+    .dual-bar {
+      width: 100%;
+      height: 11px;
+      border-radius: 999px;
+      background: #1e293b;
+      overflow: hidden;
+      display: flex;
+    }
+
+    .bar-grow {
+      height: 100%;
+      background: linear-gradient(90deg, #00f0ff, #10b981);
+      transition: width 0.18s ease;
+    }
+
+    .bar-decay {
+      height: 100%;
+      background: linear-gradient(90deg, #a855f7, #f43f5e);
+      transition: width 0.18s ease;
+    }
+
+    .bayes-metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .mini-stat {
+      background: #080c15;
+      border: 1px solid rgba(148, 163, 184, 0.1);
+      border-radius: var(--radius-sm);
+      padding: 7px 9px;
+    }
+
+    .mini-stat span {
+      display: block;
+    }
+
+    .mini-label {
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .mini-val {
+      font-family: var(--font-mono);
+      font-size: 0.89rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-top: 2px;
+    }
+
+    .drift-meter {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .drift-track {
+      width: 100%;
+      height: 7px;
+      background: #1e293b;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .drift-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent-emerald), var(--accent-amber), var(--accent-rose));
+      transition: width 0.1s linear;
+    }
+
+    .event-log {
+      max-height: 175px;
+      overflow-y: auto;
+      background: #05070d;
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: var(--radius-md);
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+    }
+
+    .log-entry {
+      padding: 5px 8px;
+      border-radius: 5px;
+      background: rgba(148, 163, 184, 0.06);
+      border-left: 3px solid var(--accent-cyan);
+      color: var(--text-secondary);
+      line-height: 1.35;
+    }
+
+    .log-entry.green-sync {
+      border-left-color: var(--accent-emerald);
+      background: rgba(16, 185, 129, 0.1);
+      color: #a7f3d0;
+    }
+
+    .log-entry.bayes-peek {
+      border-left-color: var(--accent-purple);
+      background: rgba(168, 85, 247, 0.12);
+      color: #e9d5ff;
+    }
+
+    .log-entry.branch-flip {
+      border-left-color: var(--accent-amber);
+      background: rgba(245, 158, 11, 0.12);
+      color: #fde68a;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <div id="diagBanner" class="diag-banner" role="alert"></div>
+
+    <!-- Header & 120s Timer Controls -->
+    <header class="top-bar">
+      <div class="brand">
+        <h1>120s Spectral Predictor-Corrector &amp; Bayesian Sync Engine</h1>
+        <p>Live 10 Hz streaming generator with Grow (+)/Decay (-) tree, bidirectional Green sync, boundary turn reflection, and Cycle-Loss Energy Offset</p>
+      </div>
+
+      <div class="timer-cluster">
+        <div class="timer-display">
+          <div class="timer-top">
+            <span id="clockText" class="timer-clock">0.0s / 120.0s</span>
+            <span id="runStateText" class="timer-status">RUNNING</span>
+          </div>
+          <div class="progress-track">
+            <div id="progressFill" class="progress-fill"></div>
+          </div>
+        </div>
+
+        <div class="btn-group">
+          <button id="pauseBtn" type="button">Pause</button>
+          <button id="resetBtn" class="purple-btn" type="button">Reset 120s</button>
+          <button id="speed1Btn" class="active-speed" type="button">1x</button>
+          <button id="speed5Btn" type="button">5x</button>
+          <button id="speed10Btn" type="button">10x</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Live KPI Telemetry -->
+    <section class="kpi-grid" aria-label="120-Second Benchmark Telemetry">
+      <div class="kpi-card highlight-emerald">
+        <span class="kpi-label">120s Prediction Accuracy</span>
+        <span id="kpiAccuracy" class="kpi-value" style="color: var(--accent-emerald);">100.0%</span>
+        <span id="kpiAccSub" class="kpi-sub">0 / 0 steps within &plusmn;0.085</span>
+        <span id="kpiAccSplit" class="kpi-sub" style="color: #93c5fd;">Green-Only Baseline: 100.0% (no Bayes/offset)</span>
+      </div>
+
+      <div class="kpi-card">
+        <span class="kpi-label">Active Spectral Band</span>
+        <span id="kpiBand" class="kpi-value" style="color: var(--accent-cyan);">Blue (0.72)</span>
+        <span id="kpiBandSub" class="kpi-sub">Regime: Decay (-) | Active &Delta;: -0.0110</span>
+      </div>
+
+      <div class="kpi-card">
+        <span class="kpi-label">Green Transition Syncs</span>
+        <span id="kpiGreenSyncs" class="kpi-value" style="color: var(--accent-emerald);">0</span>
+        <span id="kpiGreenSub" class="kpi-sub">Bidirectional crossings in 0.35–0.55</span>
+      </div>
+
+      <div class="kpi-card">
+        <span class="kpi-label">Counter-Branch Switches</span>
+        <span id="kpiBranchSwitches" class="kpi-value" style="color: var(--accent-amber);">0</span>
+        <span id="kpiBranchSub" class="kpi-sub">Auto Grow(+)/Decay(-) flip at 0.5&times; timeout</span>
+      </div>
+
+      <div class="kpi-card">
+        <span class="kpi-label">Boundary Turn Reflections</span>
+        <span id="kpiBoundaryTurns" class="kpi-value" style="color: var(--accent-cyan);">0</span>
+        <span id="kpiBoundarySub" class="kpi-sub">Soft damping/reflection in &lt;0.14 or &gt;0.86</span>
+      </div>
+
+      <div class="kpi-card">
+        <span class="kpi-label">Bayesian Peek-Resyncs</span>
+        <span id="kpiBayesSyncs" class="kpi-value" style="color: var(--accent-purple);">0</span>
+        <span id="kpiBayesSub" class="kpi-sub">Triggered on sustained drift timeout</span>
+      </div>
+
+      <div class="kpi-card">
+        <span class="kpi-label">Cycle Loss &amp; Energy Offset</span>
+        <span id="kpiCycleLoss" class="kpi-value" style="color: var(--accent-cyan);">0.000</span>
+        <span id="kpiOffsetSub" class="kpi-sub">Last offset: +0.0000 | Mean/TRE: 0.000</span>
+      </div>
+
+      <div class="kpi-card">
+        <span class="kpi-label">Current Prediction Error</span>
+        <span id="kpiError" class="kpi-value">0.000</span>
+        <span id="kpiErrorSub" class="kpi-sub">In-Tolerance (0.0s / 2.0s to peek)</span>
+      </div>
+    </section>
+
+    <!-- Interactive Controls -->
+    <section class="controls-grid" aria-label="Stream and Bayesian Controls">
+      <div class="control-item">
+        <div class="control-head">
+          <span>Generator Grow (+) / Decay (-) Bias</span>
+          <span id="biasVal" class="control-num">-0.05 (Decay)</span>
+        </div>
+        <input id="biasSlider" type="range" min="-0.05" max="0.05" step="0.005" value="-0.05" />
+        <span class="control-hint">Shifts underlying stream drift between Decay (-) and Grow (+)</span>
+      </div>
+
+      <div class="control-item">
+        <div class="control-head">
+          <span>Stream Jitter Variance (&sigma;)</span>
+          <span id="noiseVal" class="control-num">0.015</span>
+        </div>
+        <input id="noiseSlider" type="range" min="0" max="0.08" step="0.002" value="0.015" />
+        <span class="control-hint">Fluctuation amplitude around true trajectory</span>
+      </div>
+
+      <div class="control-item">
+        <div class="control-head">
+          <span>Accuracy Error Tolerance (&epsilon;)</span>
+          <span id="tolVal" class="control-num">&plusmn;0.085</span>
+        </div>
+        <input id="tolSlider" type="range" min="0.03" max="0.20" step="0.005" value="0.085" />
+        <span class="control-hint">Max |E_pred - E_actual| counted as correct</span>
+      </div>
+
+      <div class="control-item">
+        <div class="control-head">
+          <span>Drift Timeout Before Bayes Peek</span>
+          <span id="timeoutVal" class="control-num">2.0s</span>
+        </div>
+        <input id="timeoutSlider" type="range" min="0.6" max="5.0" step="0.2" value="2.0" />
+        <span class="control-hint">Continuous out-of-tolerance duration before peeking</span>
+      </div>
+
+      <div class="control-item">
+        <div class="control-head">
+          <span>Loss Constant (&kappa;) Offset Gain</span>
+          <span id="kappaVal" class="control-num">0.35</span>
+        </div>
+        <input id="kappaSlider" type="range" min="0" max="1.0" step="0.05" value="0.35" />
+        <span class="control-hint">Scales clamped energy offset from accumulated cycle loss</span>
+      </div>
+
+      <div class="control-item">
+        <div class="control-head">
+          <span>Adaptive Modes &amp; Pulses</span>
+          <span id="modeBadge" class="control-num" style="color: #6ee7b7;">All Adaptive ON</span>
+        </div>
+        <div class="btn-group">
+          <button id="offsetToggleBtn" class="emerald-btn" type="button">Energy Offset: ON</button>
+          <button id="jitterModeBtn" class="purple-btn" type="button">Jitter: Gaussian</button>
+          <button id="reflectToggleBtn" class="emerald-btn" type="button">Boundary Reflect: ON</button>
+          <button id="branchFlipToggleBtn" class="amber-btn" type="button">Counter-Branch: ON</button>
+          <button id="pulseGrowBtn" type="button">+ Grow Surge</button>
+          <button id="pulseDecayBtn" class="purple-btn" type="button">- Decay Drop</button>
+        </div>
+        <span class="control-hint">Toggle adaptive stabilizers or inject live regime surges</span>
+      </div>
+    </section>
+
+    <!-- Main Charts & Bayesian Posterior Panel -->
+    <section class="workspace-grid">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title">Live Spectral Stream &amp; Grow (+)/Decay (-) Prediction Tree</div>
+            <div class="panel-desc">Solid white: actual stream | Dashed cyan: active forecast | Dotted amber: Green-only baseline | Forked tree: Grow (+) &amp; Decay (-)</div>
+          </div>
+        </div>
+        <div class="canvas-box">
+          <canvas id="streamCanvas"></canvas>
+        </div>
+        <div class="legend-strip">
+          <span class="legend-tag"><span class="dot" style="background: #f8fafc;"></span>Actual Stream</span>
+          <span class="legend-tag"><span class="dot" style="background: #00f0ff;"></span>Bayes + Offset Forecast</span>
+          <span class="legend-tag"><span class="dot" style="background: #f59e0b;"></span>Green-Only Baseline</span>
+          <span class="legend-tag"><span class="dot" style="background: #10b981;"></span>Grow (+) / Green Sync</span>
+          <span class="legend-tag"><span class="dot" style="background: #a855f7;"></span>Decay (-) / Bayes Peek</span>
+          <span class="legend-tag"><span class="dot" style="background: #fbbf24;"></span>Counter-Branch Flip</span>
+          <span class="legend-tag"><span class="dot" style="background: #38bdf8;"></span>Boundary Reflect</span>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title">Bayesian Posterior Belief &amp; Tree State Weights</div>
+            <div class="panel-desc">Posterior probability over Grow (+) vs. Decay (-) hypotheses &amp; cycle loss state</div>
+          </div>
+        </div>
+
+        <div class="bayes-card">
+          <div class="prob-bar-header">
+            <span style="color: var(--accent-emerald);">P(Grow +) = <span id="pGrowText">35.0%</span></span>
+            <span style="color: var(--accent-purple);">P(Decay -) = <span id="pDecayText">65.0%</span></span>
+          </div>
+          <div class="dual-bar">
+            <div id="barGrow" class="bar-grow" style="width: 35%;"></div>
+            <div id="barDecay" class="bar-decay" style="width: 65%;"></div>
+          </div>
+
+          <div class="bayes-metrics">
+            <div class="mini-stat">
+              <span class="mini-label">Posterior Drift (&mu;_&Delta;)</span>
+              <span id="postDriftVal" class="mini-val" style="color: var(--accent-cyan);">-0.0080 / step</span>
+            </div>
+            <div class="mini-stat">
+              <span class="mini-label">Posterior Variance (&Sigma;&sup2;)</span>
+              <span id="postVarVal" class="mini-val" style="color: #d8b4fe;">0.0025</span>
+            </div>
+            <div class="mini-stat">
+              <span class="mini-label">Grow (+) Branch Rate</span>
+              <span id="growRateVal" class="mini-val" style="color: var(--accent-emerald);">+0.0120 / step</span>
+            </div>
+            <div class="mini-stat">
+              <span class="mini-label">Decay (-) Branch Rate</span>
+              <span id="decayRateVal" class="mini-val" style="color: #f43f5e;">-0.0120 / step</span>
+            </div>
+          </div>
+
+          <div class="drift-meter">
+            <div class="prob-bar-header">
+              <span style="color: var(--text-secondary);">Out-of-Tolerance Drift Timer</span>
+              <span id="driftTimerText" style="font-family: var(--font-mono); color: var(--accent-amber);">0.00s / 2.00s</span>
+            </div>
+            <div class="drift-track">
+              <div id="driftFill" class="drift-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="canvas-box compact">
+          <canvas id="posteriorCanvas"></canvas>
+        </div>
+
+        <div class="event-log" id="eventLog" aria-label="Synchronization and Bayesian Event Log"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      function showDiagError(msg) {
+        var banner = document.getElementById("diagBanner");
+        if (banner) {
+          banner.style.display = "block";
+          banner.textContent = "Engine Notice: " + msg;
+        }
+      }
+
+      window.addEventListener("error", function (ev) {
+        showDiagError(ev && ev.message ? ev.message : "Unexpected runtime error");
+      });
+
+      var SPECTRAL_BANDS = [
+        { name: "Violet", min: 0.86, max: 1.01, color: "#a855f7", fill: "rgba(168, 85, 247, 0.13)" },
+        { name: "Indigo", min: 0.74, max: 0.86, color: "#6366f1", fill: "rgba(99, 102, 241, 0.12)" },
+        { name: "Blue",   min: 0.55, max: 0.74, color: "#3b82f6", fill: "rgba(59, 130, 246, 0.11)" },
+        { name: "Green",  min: 0.35, max: 0.55, color: "#10b981", fill: "rgba(16, 185, 129, 0.22)" },
+        { name: "Yellow", min: 0.22, max: 0.35, color: "#eab308", fill: "rgba(234, 179, 8, 0.11)" },
+        { name: "Orange", min: 0.10, max: 0.22, color: "#f97316", fill: "rgba(249, 115, 22, 0.11)" },
+        { name: "Red",    min: 0.00, max: 0.10, color: "#ef4444", fill: "rgba(239, 68, 68, 0.12)" }
+      ];
+
+      var TOTAL_DURATION = 120.0;
+      var STEP_DT = 0.1;
+      var FORECAST_HORIZON = 14;
+      var MAX_HISTORY = 140;
+
+      var sim = {
+        running: true,
+        speed: 1,
+        elapsed: 0,
+        stepCount: 0,
+        tickCounter: 0,
+        timerId: null,
+        initialized: false,
+
+        // Configurable parameters
+        bias: -0.05,
+        noiseStd: 0.015,
+        tolerance: 0.085,
+        driftTimeout: 2.0,
+        lossKappa: 0.35,
+        offsetEnabled: true,
+        jitterMode: "gaussian",
+        boundaryReflectionEnabled: true,
+        counterBranchEnabled: true,
+        prngSeed: 1337,
+
+        // True stream generator state
+        trueEnergy: 0.72,
+        trueVelocity: -0.012,
+        regimeDirection: -1,
+        regimeTimer: 0,
+        nextRegimeSwitch: 9.0,
+
+        // Primary predictor state
+        predEnergy: 0.72,
+        activeDrift: -0.011,
+        growBranchRate: 0.012,
+        decayBranchRate: -0.012,
+
+        // Green-only baseline state
+        greenOnlyPredEnergy: 0.72,
+        greenOnlyDrift: -0.011,
+        greenOnlyCorrect: 0,
+        greenOnlyEvaluated: 0,
+
+        // Bayesian posterior state
+        priorMeanDrift: -0.008,
+        priorVarDrift: 0.0025,
+        pGrow: 0.35,
+        pDecay: 0.65,
+
+        // Telemetry
+        outOfTolDuration: 0,
+        branchFlippedThisDrift: false,
+        totalEvaluated: 0,
+        totalCorrect: 0,
+        greenSyncCount: 0,
+        bayesPeekCount: 0,
+        branchSwitchCount: 0,
+        boundaryReflectionCount: 0,
+        history: [],
+
+        // Cycle Loss & Energy Offset
+        cycleAccumulatedLoss: 0,
+        cycleSteps: 0,
+        lastInjectedOffset: 0,
+        totalCycleEvents: 0,
+        cumulativeCycleLossAll: 0
+      };
+
+      var el = {};
+
+      function cacheDom() {
+        var ids = [
+          "clockText", "runStateText", "progressFill",
+          "pauseBtn", "resetBtn", "speed1Btn", "speed5Btn", "speed10Btn",
+          "kpiAccuracy", "kpiAccSub", "kpiAccSplit",
+          "kpiBand", "kpiBandSub",
+          "kpiGreenSyncs", "kpiGreenSub",
+          "kpiBranchSwitches", "kpiBranchSub",
+          "kpiBoundaryTurns", "kpiBoundarySub",
+          "kpiBayesSyncs", "kpiBayesSub",
+          "kpiCycleLoss", "kpiOffsetSub",
+          "kpiError", "kpiErrorSub",
+          "biasSlider", "biasVal",
+          "noiseSlider", "noiseVal",
+          "tolSlider", "tolVal",
+          "timeoutSlider", "timeoutVal",
+          "kappaSlider", "kappaVal",
+          "modeBadge", "offsetToggleBtn", "jitterModeBtn",
+          "reflectToggleBtn", "branchFlipToggleBtn",
+          "pulseGrowBtn", "pulseDecayBtn",
+          "pGrowText", "pDecayText", "barGrow", "barDecay",
+          "postDriftVal", "postVarVal", "growRateVal", "decayRateVal",
+          "driftTimerText", "driftFill",
+          "streamCanvas", "posteriorCanvas", "eventLog"
+        ];
+        for (var i = 0; i < ids.length; i++) {
+          el[ids[i]] = document.getElementById(ids[i]);
+        }
+      }
+
+      function clamp01(v) {
+        return Math.max(0.01, Math.min(0.99, v));
+      }
+
+      function classifyBand(energy) {
+        for (var i = 0; i < SPECTRAL_BANDS.length; i++) {
+          var b = SPECTRAL_BANDS[i];
+          if (energy >= b.min && energy < b.max) {
+            return b;
+          }
+        }
+        return energy >= 1 ? SPECTRAL_BANDS[0] : SPECTRAL_BANDS[SPECTRAL_BANDS.length - 1];
+      }
+
+      function nextPrng() {
+        sim.prngSeed = (sim.prngSeed + 0x6D2B79F5) | 0;
+        var t = Math.imul(sim.prngSeed ^ (sim.prngSeed >>> 15), 1 | sim.prngSeed);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      }
+
+      function sampleJitter() {
+        if (sim.noiseStd <= 0) return 0;
+        if (sim.jitterMode === "deterministic") {
+          return sim.noiseStd * 0.75 * Math.sin(sim.stepCount * 1.15);
+        }
+        var u1 = Math.max(1e-7, nextPrng());
+        var u2 = nextPrng();
+        var z = Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
+        return z * sim.noiseStd;
+      }
+
+      function applyBoundaryTurnReflection(energy, drift, recordStat) {
+        if (!sim.boundaryReflectionEnabled) {
+          return {
+            energy: clamp01(energy + drift),
+            drift: drift,
+            reflected: false
+          };
+        }
+
+        var nextEnergy = energy + drift;
+        var nextDrift = drift;
+        var reflected = false;
+
+        if (nextEnergy > 0.86 && nextDrift > 0) {
+          var upperPen = Math.min(1, (nextEnergy - 0.86) / 0.14);
+          nextDrift = nextDrift * (1 - 1.55 * upperPen);
+          if (nextEnergy >= 0.92) {
+            nextDrift = -Math.max(0.008, Math.abs(drift) * 0.82);
+            reflected = true;
+          }
+          nextEnergy = clamp01(energy + nextDrift);
+        } else if (nextEnergy < 0.14 && nextDrift < 0) {
+          var lowerPen = Math.min(1, (0.14 - nextEnergy) / 0.14);
+          nextDrift = nextDrift * (1 - 1.55 * lowerPen);
+          if (nextEnergy <= 0.08) {
+            nextDrift = Math.max(0.008, Math.abs(drift) * 0.82);
+            reflected = true;
+          }
+          nextEnergy = clamp01(energy + nextDrift);
+        } else {
+          nextEnergy = clamp01(nextEnergy);
+        }
+
+        if (reflected && recordStat) {
+          sim.boundaryReflectionCount += 1;
+        }
+
+        return {
+          energy: nextEnergy,
+          drift: nextDrift,
+          reflected: reflected
+        };
+      }
+
+      function generateNextStreamPoint() {
+        var prevEnergy = sim.trueEnergy;
+        sim.regimeTimer += STEP_DT;
+
+        if (sim.regimeTimer >= sim.nextRegimeSwitch) {
+          sim.regimeTimer = 0;
+          sim.nextRegimeSwitch = 6.5 + nextPrng() * 6.5;
+          var growProb = 0.5 + sim.bias * 4.0;
+          growProb = Math.max(0.15, Math.min(0.85, growProb));
+          sim.regimeDirection = nextPrng() < growProb ? 1 : -1;
+        }
+
+        if (sim.trueEnergy > 0.90 && sim.regimeDirection > 0) {
+          sim.regimeDirection = -1;
+          sim.regimeTimer = 0;
+        } else if (sim.trueEnergy < 0.10 && sim.regimeDirection < 0) {
+          sim.regimeDirection = 1;
+          sim.regimeTimer = 0;
+        }
+
+        var targetVel = sim.regimeDirection * (0.0115 + Math.abs(sim.bias) * 0.12);
+        sim.trueVelocity = 0.82 * sim.trueVelocity + 0.18 * targetVel;
+
+        var jitter = sampleJitter();
+        var nextEnergy = clamp01(prevEnergy + sim.trueVelocity + jitter);
+        sim.trueEnergy = nextEnergy;
+
+        return {
+          prevEnergy: prevEnergy,
+          currEnergy: nextEnergy,
+          trueDelta: nextEnergy - prevEnergy
+        };
+      }
+
+      function computeEnergyOffset(observedEnergy, predictedEnergy, observedDelta) {
+        var lossThisCycle = sim.cycleAccumulatedLoss;
+        var stepsThisCycle = Math.max(1, sim.cycleSteps);
+        sim.totalCycleEvents += 1;
+        sim.cumulativeCycleLossAll += lossThisCycle;
+
+        sim.cycleAccumulatedLoss = 0;
+        sim.cycleSteps = 0;
+
+        if (!sim.offsetEnabled || sim.lossKappa <= 0) {
+          sim.lastInjectedOffset = 0;
+          return 0;
+        }
+
+        var meanLossPerStep = lossThisCycle / stepsThisCycle;
+        var sign = observedDelta >= 0 ? 1 : -1;
+        var rawOffset = sign * sim.lossKappa * meanLossPerStep * 0.65;
+        var clampedOffset = Math.max(-0.045, Math.min(0.045, rawOffset));
+        sim.lastInjectedOffset = clampedOffset;
+        return clampedOffset;
+      }
+
+      function pushLog(message, cssClass) {
+        if (!el.eventLog) return;
+        var div = document.createElement("div");
+        div.className = "log-entry" + (cssClass ? " " + cssClass : "");
+        div.textContent = "[" + sim.elapsed.toFixed(1) + "s] " + message;
+        el.eventLog.insertBefore(div, el.eventLog.firstChild);
+        while (el.eventLog.children.length > 35) {
+          el.eventLog.removeChild(el.eventLog.lastChild);
+        }
+      }
+
+      function performBayesianPeekUpdate(observedEnergy, observedDelta) {
+        var obsVar = Math.max(0.0004, sim.noiseStd * sim.noiseStd + 0.0005);
+        var priorPrec = 1 / Math.max(1e-6, sim.priorVarDrift);
+        var obsPrec = 1 / obsVar;
+
+        var postVar = 1 / (priorPrec + obsPrec);
+        var postMean = postVar * (priorPrec * sim.priorMeanDrift + obsPrec * observedDelta);
+
+        sim.priorMeanDrift = postMean;
+        sim.priorVarDrift = Math.max(0.0003, Math.min(0.01, postVar + 0.0002));
+
+        var zScore = postMean / Math.sqrt(sim.priorVarDrift);
+        var probGrow = 1 / (1 + Math.exp(-1.6 * zScore));
+        sim.pGrow = Math.max(0.05, Math.min(0.95, probGrow));
+        sim.pDecay = 1 - sim.pGrow;
+
+        if (observedDelta >= 0) {
+          sim.growBranchRate = 0.6 * sim.growBranchRate + 0.4 * Math.max(0.005, observedDelta);
+        } else {
+          sim.decayBranchRate = 0.6 * sim.decayBranchRate + 0.4 * Math.min(-0.005, observedDelta);
+        }
+
+        var energyOffset = computeEnergyOffset(observedEnergy, sim.predEnergy, observedDelta);
+        sim.predEnergy = clamp01(observedEnergy + energyOffset);
+        sim.activeDrift = sim.pGrow * sim.growBranchRate + sim.pDecay * sim.decayBranchRate + energyOffset * 0.12;
+        sim.outOfTolDuration = 0;
+        sim.branchFlippedThisDrift = false;
+        sim.bayesPeekCount += 1;
+
+        pushLog(
+          "BAYES PEEK: E=" + observedEnergy.toFixed(3) +
+          ", offset=" + (energyOffset >= 0 ? "+" : "") + energyOffset.toFixed(4) +
+          ", drift=" + (postMean >= 0 ? "+" : "") + postMean.toFixed(4) +
+          ", P(+)=" + (sim.pGrow * 100).toFixed(0) + "%",
+          "bayes-peek"
+        );
+      }
+
+      function stepSimulation() {
+        if (sim.elapsed >= TOTAL_DURATION) {
+          sim.running = false;
+          if (el.runStateText) {
+            el.runStateText.textContent = "COMPLETE";
+            el.runStateText.className = "timer-status complete";
+          }
+          if (el.pauseBtn) el.pauseBtn.textContent = "Completed";
+          return;
+        }
+
+        // 1. Advance open-loop predictions BEFORE seeing new stream point
+        var boundaryStep = applyBoundaryTurnReflection(sim.predEnergy, sim.activeDrift, true);
+        var predictedNow = boundaryStep.energy;
+        sim.activeDrift = boundaryStep.drift;
+
+        var greenOnlyPredNow = clamp01(sim.greenOnlyPredEnergy + sim.greenOnlyDrift);
+
+        // 2. Generate incoming stream point on the fly
+        var sample = generateNextStreamPoint();
+        var prevEnergy = sample.prevEnergy;
+        var currEnergy = sample.currEnergy;
+        var trueDelta = sample.trueDelta;
+
+        sim.elapsed = Math.min(TOTAL_DURATION, Number((sim.elapsed + STEP_DT).toFixed(2)));
+        sim.stepCount += 1;
+
+        // 3. Evaluate Primary Predictor & Green-Only Baseline
+        var absErr = Math.abs(predictedNow - currEnergy);
+        var isCorrect = absErr <= sim.tolerance;
+        sim.totalEvaluated += 1;
+        sim.cycleAccumulatedLoss += absErr;
+        sim.cycleSteps += 1;
+
+        if (isCorrect) {
+          sim.totalCorrect += 1;
+          sim.outOfTolDuration = Math.max(0, sim.outOfTolDuration - STEP_DT * 0.5);
+          if (sim.outOfTolDuration === 0) {
+            sim.branchFlippedThisDrift = false;
+          }
+        } else {
+          sim.outOfTolDuration += STEP_DT;
+        }
+
+        var greenOnlyErr = Math.abs(greenOnlyPredNow - currEnergy);
+        sim.greenOnlyEvaluated += 1;
+        if (greenOnlyErr <= sim.tolerance) {
+          sim.greenOnlyCorrect += 1;
+        }
+
+        sim.predEnergy = predictedNow;
+        sim.greenOnlyPredEnergy = greenOnlyPredNow;
+
+        var eventMarker = boundaryStep.reflected ? "reflect" : null;
+
+        // 4. Bidirectional Green Transition Delta Sync (0.35-0.55)
+        var inGreenBand = currEnergy >= 0.35 && currEnergy <= 0.55;
+        var crossedDownward = prevEnergy > 0.55 && currEnergy < 0.35;
+        var crossedUpward = prevEnergy < 0.35 && currEnergy > 0.55;
+
+        if (Math.abs(trueDelta) > 0.0015 && (inGreenBand || crossedDownward || crossedUpward)) {
+          if (trueDelta < 0) {
+            sim.decayBranchRate = 0.55 * sim.decayBranchRate + 0.45 * trueDelta;
+            sim.pDecay = Math.min(0.92, sim.pDecay + 0.12);
+            sim.pGrow = 1 - sim.pDecay;
+          } else {
+            sim.growBranchRate = 0.55 * sim.growBranchRate + 0.45 * trueDelta;
+            sim.pGrow = Math.min(0.92, sim.pGrow + 0.12);
+            sim.pDecay = 1 - sim.pGrow;
+          }
+
+          sim.priorMeanDrift = 0.6 * sim.priorMeanDrift + 0.4 * trueDelta;
+
+          sim.greenOnlyDrift = trueDelta;
+          sim.greenOnlyPredEnergy = currEnergy;
+
+          var greenOffset = computeEnergyOffset(currEnergy, predictedNow, trueDelta);
+          sim.activeDrift = trueDelta + greenOffset * 0.1;
+          sim.predEnergy = clamp01(currEnergy + greenOffset);
+          sim.outOfTolDuration = 0;
+          sim.branchFlippedThisDrift = false;
+          sim.greenSyncCount += 1;
+          eventMarker = "green";
+
+          if (sim.greenSyncCount % 4 === 1 || crossedDownward || crossedUpward) {
+            pushLog(
+              "GREEN SYNC (" + (trueDelta < 0 ? "High→Low" : "Low→High") + "): ΔE=" +
+              (trueDelta >= 0 ? "+" : "") + trueDelta.toFixed(4) +
+              " at E=" + currEnergy.toFixed(3) +
+              ", offset=" + (greenOffset >= 0 ? "+" : "") + greenOffset.toFixed(4),
+              "green-sync"
+            );
+          }
+        }
+
+        // 4b. Automatic Grow (+)/Decay (-) Counter-Branch Switching at 0.5 * driftTimeout
+        var halfTimeout = sim.driftTimeout * 0.5;
+        if (
+          sim.counterBranchEnabled &&
+          eventMarker !== "green" &&
+          !sim.branchFlippedThisDrift &&
+          sim.outOfTolDuration >= halfTimeout &&
+          sim.outOfTolDuration < sim.driftTimeout
+        ) {
+          var signedError = currEnergy - predictedNow;
+          if ((sim.activeDrift >= 0 && signedError < -sim.tolerance * 0.6) ||
+              (sim.activeDrift < 0 && signedError > sim.tolerance * 0.6)) {
+            if (signedError < 0) {
+              sim.activeDrift = Math.min(-0.006, sim.decayBranchRate);
+              sim.pDecay = Math.max(sim.pDecay, 0.72);
+              sim.pGrow = 1 - sim.pDecay;
+            } else {
+              sim.activeDrift = Math.max(0.006, sim.growBranchRate);
+              sim.pGrow = Math.max(sim.pGrow, 0.72);
+              sim.pDecay = 1 - sim.pGrow;
+            }
+            sim.branchFlippedThisDrift = true;
+            sim.branchSwitchCount += 1;
+            eventMarker = "branch";
+
+            pushLog(
+              "COUNTER-BRANCH FLIP (" + (sim.activeDrift >= 0 ? "→ Grow +" : "→ Decay -") +
+              "): Δ=" + (sim.activeDrift >= 0 ? "+" : "") + sim.activeDrift.toFixed(4) +
+              " at " + sim.outOfTolDuration.toFixed(1) + "s drift",
+              "branch-flip"
+            );
+          }
+        }
+
+        // 5. Drift Timeout -> Bayesian Peek & Update
+        if (eventMarker !== "green" && sim.outOfTolDuration >= sim.driftTimeout) {
+          performBayesianPeekUpdate(currEnergy, trueDelta);
+          eventMarker = "bayes";
+        }
+
+        // 6. Record sliding history
+        sim.history.push({
+          t: sim.elapsed,
+          actual: currEnergy,
+          pred: predictedNow,
+          greenOnly: greenOnlyPredNow,
+          marker: eventMarker
+        });
+        if (sim.history.length > MAX_HISTORY) {
+          sim.history.shift();
+        }
+      }
+
+      function buildForecastTree() {
+        var activePath = [];
+        var growBranch = [];
+        var decayBranch = [];
+
+        var eActive = sim.predEnergy;
+        var dActive = sim.activeDrift;
+        var eGrow = sim.predEnergy;
+        var dGrow = Math.max(0.004, sim.growBranchRate);
+        var eDecay = sim.predEnergy;
+        var dDecay = Math.min(-0.004, sim.decayBranchRate);
+
+        for (var k = 1; k <= FORECAST_HORIZON; k++) {
+          var tFuture = sim.elapsed + k * STEP_DT;
+
+          var stepActive = applyBoundaryTurnReflection(eActive, dActive, false);
+          eActive = stepActive.energy;
+          dActive = stepActive.drift;
+
+          var stepGrow = applyBoundaryTurnReflection(eGrow, dGrow, false);
+          eGrow = stepGrow.energy;
+          dGrow = stepGrow.drift;
+
+          var stepDecay = applyBoundaryTurnReflection(eDecay, dDecay, false);
+          eDecay = stepDecay.energy;
+          dDecay = stepDecay.drift;
+
+          activePath.push({ t: tFuture, e: eActive });
+          growBranch.push({ t: tFuture, e: eGrow });
+          decayBranch.push({ t: tFuture, e: eDecay });
+        }
+
+        return {
+          activePath: activePath,
+          growBranch: growBranch,
+          decayBranch: decayBranch
+        };
+      }
+
+      function updateTelemetryUI() {
+        if (!el.clockText) return;
+
+        el.clockText.textContent = sim.elapsed.toFixed(1) + "s / " + TOTAL_DURATION.toFixed(1) + "s";
+        el.progressFill.style.width = Math.min(100, (sim.elapsed / TOTAL_DURATION) * 100).toFixed(1) + "%";
+
+        var accPct = sim.totalEvaluated > 0
+          ? (sim.totalCorrect / sim.totalEvaluated) * 100
+          : 100;
+        var greenBaselinePct = sim.greenOnlyEvaluated > 0
+          ? (sim.greenOnlyCorrect / sim.greenOnlyEvaluated) * 100
+          : 100;
+
+        el.kpiAccuracy.textContent = accPct.toFixed(1) + "%";
+        el.kpiAccSub.textContent = sim.totalCorrect + " / " + sim.totalEvaluated + " steps within \u00B1" + sim.tolerance.toFixed(3);
+        el.kpiAccSplit.textContent = "Green-Only Baseline: " + greenBaselinePct.toFixed(1) + "% (no Bayes/offset)";
+
+        var band = classifyBand(sim.trueEnergy);
+        el.kpiBand.textContent = band.name + " (" + sim.trueEnergy.toFixed(2) + ")";
+        el.kpiBand.style.color = band.color;
+        el.kpiBandSub.textContent =
+          "Regime: " + (sim.regimeDirection >= 0 ? "Grow (+)" : "Decay (-)") +
+          " | Active \u0394: " + (sim.activeDrift >= 0 ? "+" : "") + sim.activeDrift.toFixed(4);
+
+        el.kpiGreenSyncs.textContent = String(sim.greenSyncCount);
+        el.kpiBranchSwitches.textContent = String(sim.branchSwitchCount);
+        el.kpiBoundaryTurns.textContent = String(sim.boundaryReflectionCount);
+        el.kpiBayesSyncs.textContent = String(sim.bayesPeekCount);
+
+        var meanLossPerTre = sim.totalCycleEvents > 0
+          ? sim.cumulativeCycleLossAll / sim.totalCycleEvents
+          : sim.cycleAccumulatedLoss;
+        el.kpiCycleLoss.textContent = sim.cycleAccumulatedLoss.toFixed(3);
+        el.kpiOffsetSub.textContent =
+          "Last offset: " + (sim.lastInjectedOffset >= 0 ? "+" : "") + sim.lastInjectedOffset.toFixed(4) +
+          " | Mean/TRE: " + meanLossPerTre.toFixed(3);
+
+        var currErr = Math.abs(sim.predEnergy - sim.trueEnergy);
+        el.kpiError.textContent = currErr.toFixed(3);
+        el.kpiError.style.color = currErr <= sim.tolerance ? "var(--accent-emerald)" : "var(--accent-rose)";
+        el.kpiErrorSub.textContent =
+          (currErr <= sim.tolerance ? "In-Tolerance (" : "Drifting (") +
+          sim.outOfTolDuration.toFixed(1) + "s / " + sim.driftTimeout.toFixed(1) + "s to peek)";
+
+        var growPct = (sim.pGrow * 100).toFixed(1);
+        var decayPct = (sim.pDecay * 100).toFixed(1);
+        el.pGrowText.textContent = growPct + "%";
+        el.pDecayText.textContent = decayPct + "%";
+        el.barGrow.style.width = growPct + "%";
+        el.barDecay.style.width = decayPct + "%";
+
+        el.postDriftVal.textContent = (sim.priorMeanDrift >= 0 ? "+" : "") + sim.priorMeanDrift.toFixed(4) + " / step";
+        el.postVarVal.textContent = sim.priorVarDrift.toFixed(4);
+        el.growRateVal.textContent = "+" + Math.abs(sim.growBranchRate).toFixed(4) + " / step";
+        el.decayRateVal.textContent = "-" + Math.abs(sim.decayBranchRate).toFixed(4) + " / step";
+
+        el.driftTimerText.textContent = sim.outOfTolDuration.toFixed(2) + "s / " + sim.driftTimeout.toFixed(2) + "s";
+        el.driftFill.style.width = Math.min(100, (sim.outOfTolDuration / Math.max(0.1, sim.driftTimeout)) * 100).toFixed(1) + "%";
+      }
+
+      function setupHiDpiCanvas(canvas, fallbackW, fallbackH) {
+        if (!canvas) return null;
+        var parent = canvas.parentElement;
+        var w = parent && parent.clientWidth > 40 ? parent.clientWidth : fallbackW;
+        var h = parent && parent.clientHeight > 40 ? parent.clientHeight : fallbackH;
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var targetW = Math.floor(w * dpr);
+        var targetH = Math.floor(h * dpr);
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+          canvas.width = targetW;
+          canvas.height = targetH;
+        }
+        var ctx = canvas.getContext("2d");
+        if (!ctx) return null;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { ctx: ctx, w: w, h: h };
+      }
+
+      function drawStreamCanvas() {
+        var setup = setupHiDpiCanvas(el.streamCanvas, 760, 360);
+        if (!setup) return;
+        var ctx = setup.ctx;
+        var w = setup.w;
+        var h = setup.h;
+
+        var pad = { top: 18, right: 20, bottom: 28, left: 42 };
+        var plotW = Math.max(80, w - pad.left - pad.right);
+        var plotH = Math.max(80, h - pad.top - pad.bottom);
+
+        ctx.clearRect(0, 0, w, h);
+
+        // 1. Draw 7 Spectral Bands + Boundary Reflection Zones
+        for (var i = 0; i < SPECTRAL_BANDS.length; i++) {
+          var b = SPECTRAL_BANDS[i];
+          var yTop = pad.top + (1 - Math.min(1, b.max)) * plotH;
+          var yBot = pad.top + (1 - Math.max(0, b.min)) * plotH;
+          ctx.fillStyle = b.fill;
+          ctx.fillRect(pad.left, yTop, plotW, Math.max(1, yBot - yTop));
+
+          if (b.name === "Green") {
+            ctx.strokeStyle = "rgba(16, 185, 129, 0.55)";
+            ctx.lineWidth = 1;
+            ctx.setLineDash([5, 4]);
+            ctx.beginPath();
+            ctx.moveTo(pad.left, yTop);
+            ctx.lineTo(pad.left + plotW, yTop);
+            ctx.moveTo(pad.left, yBot);
+            ctx.lineTo(pad.left + plotW, yBot);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            ctx.fillStyle = "rgba(110, 231, 183, 0.85)";
+            ctx.font = "600 10px -apple-system, sans-serif";
+            ctx.textAlign = "left";
+            ctx.fillText("GREEN TRANSITION BAND (0.35–0.55)", pad.left + 8, yTop + 13);
+          }
+        }
+
+        // Y-Axis Ticks
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "11px ui-monospace, monospace";
+        ctx.textAlign = "right";
+        var ticks = [1.0, 0.86, 0.74, 0.55, 0.35, 0.14, 0.0];
+        for (var tIdx = 0; tIdx < ticks.length; tIdx++) {
+          var val = ticks[tIdx];
+          var ty = pad.top + (1 - val) * plotH;
+          ctx.fillText(val.toFixed(2), pad.left - 6, ty + 4);
+        }
+
+        var hist = sim.history;
+        if (hist.length === 0) return;
+
+        var totalSlots = MAX_HISTORY + FORECAST_HORIZON;
+        var getXBySlot = function (slotIdx) {
+          return pad.left + (slotIdx / Math.max(1, totalSlots - 1)) * plotW;
+        };
+        var getY = function (e) {
+          return pad.top + (1 - Math.max(0, Math.min(1, e))) * plotH;
+        };
+
+        var startSlot = Math.max(0, MAX_HISTORY - hist.length);
+
+        // 2. Tolerance Ribbon around Primary Forecast
+        ctx.beginPath();
+        for (var r1 = 0; r1 < hist.length; r1++) {
+          var rx1 = getXBySlot(startSlot + r1);
+          var ryTop = getY(hist[r1].pred + sim.tolerance);
+          if (r1 === 0) ctx.moveTo(rx1, ryTop);
+          else ctx.lineTo(rx1, ryTop);
+        }
+        for (var r2 = hist.length - 1; r2 >= 0; r2--) {
+          var rx2 = getXBySlot(startSlot + r2);
+          var ryBot = getY(hist[r2].pred - sim.tolerance);
+          ctx.lineTo(rx2, ryBot);
+        }
+        ctx.closePath();
+        ctx.fillStyle = "rgba(0, 240, 255, 0.08)";
+        ctx.fill();
+
+        // 3. Green-Only Baseline (Dotted Amber)
+        ctx.beginPath();
+        for (var g = 0; g < hist.length; g++) {
+          var gx = getXBySlot(startSlot + g);
+          var gy = getY(hist[g].greenOnly);
+          if (g === 0) ctx.moveTo(gx, gy);
+          else ctx.lineTo(gx, gy);
+        }
+        ctx.strokeStyle = "rgba(245, 158, 11, 0.72)";
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([2, 3]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 4. Primary Forecast (Dashed Electric Cyan)
+        ctx.beginPath();
+        for (var p = 0; p < hist.length; p++) {
+          var px = getXBySlot(startSlot + p);
+          var py = getY(hist[p].pred);
+          if (p === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.strokeStyle = "#00f0ff";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 4]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 5. Actual Stream (Solid White)
+        ctx.beginPath();
+        for (var a = 0; a < hist.length; a++) {
+          var ax = getXBySlot(startSlot + a);
+          var ay = getY(hist[a].actual);
+          if (a === 0) ctx.moveTo(ax, ay);
+          else ctx.lineTo(ax, ay);
+        }
+        ctx.strokeStyle = "#f8fafc";
+        ctx.lineWidth = 2.3;
+        ctx.stroke();
+
+        // 6. Event Markers (Green Syncs, Bayes Peeks, Counter-Branch Flips, Boundary Reflections)
+        for (var m = 0; m < hist.length; m++) {
+          var pt = hist[m];
+          if (!pt.marker) continue;
+          var mx = getXBySlot(startSlot + m);
+          var my = getY(pt.actual);
+
+          if (pt.marker === "green") {
+            ctx.beginPath();
+            ctx.arc(mx, my, 5, 0, Math.PI * 2);
+            ctx.fillStyle = "#10b981";
+            ctx.fill();
+            ctx.strokeStyle = "#022c22";
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+          } else if (pt.marker === "bayes") {
+            ctx.beginPath();
+            ctx.moveTo(mx, my - 6.5);
+            ctx.lineTo(mx + 5.5, my);
+            ctx.lineTo(mx, my + 6.5);
+            ctx.lineTo(mx - 5.5, my);
+            ctx.closePath();
+            ctx.fillStyle = "#a855f7";
+            ctx.fill();
+            ctx.strokeStyle = "#f3e8ff";
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+          } else if (pt.marker === "branch") {
+            var by = getY(pt.pred);
+            ctx.beginPath();
+            ctx.moveTo(mx, by - 6);
+            ctx.lineTo(mx + 5.5, by + 4.5);
+            ctx.lineTo(mx - 5.5, by + 4.5);
+            ctx.closePath();
+            ctx.fillStyle = "#fbbf24";
+            ctx.fill();
+          } else if (pt.marker === "reflect") {
+            var ry = getY(pt.pred);
+            ctx.beginPath();
+            ctx.arc(mx, ry, 4.2, 0, Math.PI * 2);
+            ctx.fillStyle = "#38bdf8";
+            ctx.fill();
+          }
+        }
+
+        // 7. Now Cursor & Forward Grow (+) / Decay (-) Tree
+        var nowSlot = startSlot + hist.length - 1;
+        var nowX = getXBySlot(nowSlot);
+        var nowPredY = getY(sim.predEnergy);
+
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(nowX, pad.top);
+        ctx.lineTo(nowX, pad.top + plotH);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        var tree = buildForecastTree();
+
+        // Grow (+) Fork
+        ctx.beginPath();
+        ctx.moveTo(nowX, nowPredY);
+        for (var kg = 0; kg < tree.growBranch.length; kg++) {
+          ctx.lineTo(getXBySlot(nowSlot + kg + 1), getY(tree.growBranch[kg].e));
+        }
+        ctx.strokeStyle = "rgba(16, 185, 129, 0.78)";
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+
+        var lastGrow = tree.growBranch[tree.growBranch.length - 1];
+        if (lastGrow) {
+          ctx.fillStyle = "#34d399";
+          ctx.font = "600 10px -apple-system, sans-serif";
+          ctx.textAlign = "left";
+          ctx.fillText("Grow (+)", Math.min(w - 52, getXBySlot(nowSlot + FORECAST_HORIZON) + 4), getY(lastGrow.e) + 3);
+        }
+
+        // Decay (-) Fork
+        ctx.beginPath();
+        ctx.moveTo(nowX, nowPredY);
+        for (var kd = 0; kd < tree.decayBranch.length; kd++) {
+          ctx.lineTo(getXBySlot(nowSlot + kd + 1), getY(tree.decayBranch[kd].e));
+        }
+        ctx.strokeStyle = "rgba(168, 85, 247, 0.78)";
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+
+        var lastDecay = tree.decayBranch[tree.decayBranch.length - 1];
+        if (lastDecay) {
+          ctx.fillStyle = "#c084fc";
+          ctx.font = "600 10px -apple-system, sans-serif";
+          ctx.textAlign = "left";
+          ctx.fillText("Decay (-)", Math.min(w - 56, getXBySlot(nowSlot + FORECAST_HORIZON) + 4), getY(lastDecay.e) + 3);
+        }
+
+        // Active Forecast Trunk
+        ctx.beginPath();
+        ctx.moveTo(nowX, nowPredY);
+        for (var ka = 0; ka < tree.activePath.length; ka++) {
+          ctx.lineTo(getXBySlot(nowSlot + ka + 1), getY(tree.activePath[ka].e));
+        }
+        ctx.strokeStyle = "#00f0ff";
+        ctx.lineWidth = 2.4;
+        ctx.setLineDash([4, 3]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // X-Axis Time Labels
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "10px ui-monospace, monospace";
+        ctx.textAlign = "center";
+        var labelStep = Math.max(1, Math.floor(hist.length / 5));
+        for (var xl = 0; xl < hist.length; xl += labelStep) {
+          ctx.fillText(hist[xl].t.toFixed(1) + "s", getXBySlot(startSlot + xl), h - 8);
+        }
+      }
+
+      function drawPosteriorCanvas() {
+        var setup = setupHiDpiCanvas(el.posteriorCanvas, 420, 195);
+        if (!setup) return;
+        var ctx = setup.ctx;
+        var w = setup.w;
+        var h = setup.h;
+
+        var pad = { top: 18, right: 16, bottom: 26, left: 16 };
+        var plotW = Math.max(60, w - pad.left - pad.right);
+        var plotH = Math.max(60, h - pad.top - pad.bottom);
+
+        ctx.clearRect(0, 0, w, h);
+
+        var minD = -0.05;
+        var maxD = 0.05;
+        var mu = Math.max(minD, Math.min(maxD, sim.priorMeanDrift));
+        var sigma = Math.sqrt(Math.max(0.0002, sim.priorVarDrift));
+
+        var toX = function (d) {
+          return pad.left + ((d - minD) / (maxD - minD)) * plotW;
+        };
+
+        // Zero center line
+        var zeroX = toX(0);
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(zeroX, pad.top);
+        ctx.lineTo(zeroX, pad.top + plotH);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Gaussian Density Curve
+        var samples = 80;
+        var pts = [];
+        var maxPdf = 0;
+        for (var i = 0; i <= samples; i++) {
+          var d = minD + (i / samples) * (maxD - minD);
+          var z = (d - mu) / sigma;
+          var pdf = Math.exp(-0.5 * z * z);
+          if (pdf > maxPdf) maxPdf = pdf;
+          pts.push({ d: d, pdf: pdf });
+        }
+
+        var grad = ctx.createLinearGradient(pad.left, 0, pad.left + plotW, 0);
+        grad.addColorStop(0, "rgba(168, 85, 247, 0.35)");
+        grad.addColorStop(0.5, "rgba(0, 240, 255, 0.28)");
+        grad.addColorStop(1, "rgba(16, 185, 129, 0.38)");
+
+        ctx.beginPath();
+        ctx.moveTo(toX(pts[0].d), pad.top + plotH);
+        for (var j = 0; j < pts.length; j++) {
+          var px = toX(pts[j].d);
+          var py = pad.top + plotH - (pts[j].pdf / Math.max(1e-6, maxPdf)) * (plotH * 0.85);
+          ctx.lineTo(px, py);
+        }
+        ctx.lineTo(toX(pts[pts.length - 1].d), pad.top + plotH);
+        ctx.closePath();
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        ctx.beginPath();
+        for (var k = 0; k < pts.length; k++) {
+          var lx = toX(pts[k].d);
+          var ly = pad.top + plotH - (pts[k].pdf / Math.max(1e-6, maxPdf)) * (plotH * 0.85);
+          if (k === 0) ctx.moveTo(lx, ly);
+          else ctx.lineTo(lx, ly);
+        }
+        ctx.strokeStyle = "#00f0ff";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Mean marker
+        var muX = toX(mu);
+        ctx.strokeStyle = "#f8fafc";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(muX, pad.top + 4);
+        ctx.lineTo(muX, pad.top + plotH);
+        ctx.stroke();
+
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "10px ui-monospace, monospace";
+        ctx.textAlign = "left";
+        ctx.fillText("Decay (-0.05)", pad.left, h - 7);
+        ctx.textAlign = "center";
+        ctx.fillText("0.00 (Neutral)", zeroX, h - 7);
+        ctx.textAlign = "right";
+        ctx.fillText("Grow (+0.05)", w - pad.right, h - 7);
+      }
+
+      function renderFrame() {
+        updateTelemetryUI();
+        drawStreamCanvas();
+        drawPosteriorCanvas();
+      }
+
+      function setSpeed(mult) {
+        sim.speed = mult;
+        if (el.speed1Btn) el.speed1Btn.className = mult === 1 ? "active-speed" : "";
+        if (el.speed5Btn) el.speed5Btn.className = mult === 5 ? "active-speed" : "";
+        if (el.speed10Btn) el.speed10Btn.className = mult === 10 ? "active-speed" : "";
+      }
+
+      function updateModeBadge() {
+        if (!el.modeBadge) return;
+        var activeCount =
+          (sim.offsetEnabled ? 1 : 0) +
+          (sim.boundaryReflectionEnabled ? 1 : 0) +
+          (sim.counterBranchEnabled ? 1 : 0);
+        el.modeBadge.textContent = activeCount + "/3 Stabilizers ON";
+      }
+
+      function resetSimulation() {
+        sim.running = true;
+        sim.elapsed = 0;
+        sim.stepCount = 0;
+        sim.tickCounter = 0;
+        sim.prngSeed = 1337;
+
+        sim.trueEnergy = 0.72;
+        sim.trueVelocity = -0.012;
+        sim.regimeDirection = -1;
+        sim.regimeTimer = 0;
+        sim.nextRegimeSwitch = 9.0;
+
+        sim.predEnergy = 0.72;
+        sim.activeDrift = -0.011;
+        sim.growBranchRate = 0.012;
+        sim.decayBranchRate = -0.012;
+
+        sim.greenOnlyPredEnergy = 0.72;
+        sim.greenOnlyDrift = -0.011;
+        sim.greenOnlyCorrect = 0;
+        sim.greenOnlyEvaluated = 0;
+
+        sim.priorMeanDrift = -0.008;
+        sim.priorVarDrift = 0.0025;
+        sim.pGrow = 0.35;
+        sim.pDecay = 0.65;
+
+        sim.outOfTolDuration = 0;
+        sim.branchFlippedThisDrift = false;
+        sim.totalEvaluated = 0;
+        sim.totalCorrect = 0;
+        sim.greenSyncCount = 0;
+        sim.bayesPeekCount = 0;
+        sim.branchSwitchCount = 0;
+        sim.boundaryReflectionCount = 0;
+        sim.history = [];
+
+        sim.cycleAccumulatedLoss = 0;
+        sim.cycleSteps = 0;
+        sim.lastInjectedOffset = 0;
+        sim.totalCycleEvents = 0;
+        sim.cumulativeCycleLossAll = 0;
+
+        if (el.runStateText) {
+          el.runStateText.textContent = "RUNNING";
+          el.runStateText.className = "timer-status";
+        }
+        if (el.pauseBtn) el.pauseBtn.textContent = "Pause";
+        if (el.eventLog) el.eventLog.innerHTML = "";
+
+        pushLog("120s Spectral Stream initialized (10 Hz, Boundary Reflection + Counter-Branch Flip active).", "");
+        stepSimulation();
+        renderFrame();
+      }
+
+      function bindControls() {
+        if (el.pauseBtn) {
+          el.pauseBtn.addEventListener("click", function () {
+            if (sim.elapsed >= TOTAL_DURATION) {
+              resetSimulation();
+              return;
+            }
+            sim.running = !sim.running;
+            el.pauseBtn.textContent = sim.running ? "Pause" : "Resume";
+            el.runStateText.textContent = sim.running ? "RUNNING" : "PAUSED";
+            el.runStateText.className = sim.running ? "timer-status" : "timer-status paused";
+          });
+        }
+
+        if (el.resetBtn) {
+          el.resetBtn.addEventListener("click", resetSimulation);
+        }
+
+        if (el.speed1Btn) el.speed1Btn.addEventListener("click", function () { setSpeed(1); });
+        if (el.speed5Btn) el.speed5Btn.addEventListener("click", function () { setSpeed(5); });
+        if (el.speed10Btn) el.speed10Btn.addEventListener("click", function () { setSpeed(10); });
+
+        if (el.biasSlider) {
+          el.biasSlider.addEventListener("input", function (e) {
+            sim.bias = parseFloat(e.target.value);
+            var label = sim.bias > 0.002 ? "Grow" : (sim.bias < -0.002 ? "Decay" : "Neutral");
+            el.biasVal.textContent = (sim.bias >= 0 ? "+" : "") + sim.bias.toFixed(3) + " (" + label + ")";
+          });
+        }
+
+        if (el.noiseSlider) {
+          el.noiseSlider.addEventListener("input", function (e) {
+            sim.noiseStd = parseFloat(e.target.value);
+            el.noiseVal.textContent = sim.noiseStd.toFixed(3);
+          });
+        }
+
+        if (el.tolSlider) {
+          el.tolSlider.addEventListener("input", function (e) {
+            sim.tolerance = parseFloat(e.target.value);
+            el.tolVal.textContent = "\u00B1" + sim.tolerance.toFixed(3);
+          });
+        }
+
+        if (el.timeoutSlider) {
+          el.timeoutSlider.addEventListener("input", function (e) {
+            sim.driftTimeout = parseFloat(e.target.value);
+            el.timeoutVal.textContent = sim.driftTimeout.toFixed(1) + "s";
+          });
+        }
+
+        if (el.kappaSlider) {
+          el.kappaSlider.addEventListener("input", function (e) {
+            sim.lossKappa = parseFloat(e.target.value);
+            el.kappaVal.textContent = sim.lossKappa.toFixed(2);
+          });
+        }
+
+        if (el.offsetToggleBtn) {
+          el.offsetToggleBtn.addEventListener("click", function () {
+            sim.offsetEnabled = !sim.offsetEnabled;
+            el.offsetToggleBtn.textContent = "Energy Offset: " + (sim.offsetEnabled ? "ON" : "OFF");
+            el.offsetToggleBtn.className = sim.offsetEnabled ? "emerald-btn" : "emerald-btn off";
+            updateModeBadge();
+          });
+        }
+
+        if (el.jitterModeBtn) {
+          el.jitterModeBtn.addEventListener("click", function () {
+            sim.jitterMode = sim.jitterMode === "gaussian" ? "deterministic" : "gaussian";
+            el.jitterModeBtn.textContent = "Jitter: " + (sim.jitterMode === "gaussian" ? "Gaussian" : "Deterministic");
+          });
+        }
+
+        if (el.reflectToggleBtn) {
+          el.reflectToggleBtn.addEventListener("click", function () {
+            sim.boundaryReflectionEnabled = !sim.boundaryReflectionEnabled;
+            el.reflectToggleBtn.textContent = "Boundary Reflect: " + (sim.boundaryReflectionEnabled ? "ON" : "OFF");
+            el.reflectToggleBtn.className = sim.boundaryReflectionEnabled ? "emerald-btn" : "emerald-btn off";
+            updateModeBadge();
+          });
+        }
+
+        if (el.branchFlipToggleBtn) {
+          el.branchFlipToggleBtn.addEventListener("click", function () {
+            sim.counterBranchEnabled = !sim.counterBranchEnabled;
+            el.branchFlipToggleBtn.textContent = "Counter-Branch: " + (sim.counterBranchEnabled ? "ON" : "OFF");
+            el.branchFlipToggleBtn.className = sim.counterBranchEnabled ? "amber-btn" : "amber-btn off";
+            updateModeBadge();
+          });
+        }
+
+        if (el.pulseGrowBtn) {
+          el.pulseGrowBtn.addEventListener("click", function () {
+            sim.regimeDirection = 1;
+            sim.regimeTimer = 0;
+            sim.trueVelocity = 0.022;
+            pushLog("MANUAL PULSE: Injected Grow (+) surge into stream.", "");
+          });
+        }
+
+        if (el.pulseDecayBtn) {
+          el.pulseDecayBtn.addEventListener("click", function () {
+            sim.regimeDirection = -1;
+            sim.regimeTimer = 0;
+            sim.trueVelocity = -0.022;
+            pushLog("MANUAL PULSE: Injected Decay (-) drop into stream.", "");
+          });
+        }
+
+        window.addEventListener("resize", renderFrame);
+      }
+
+      // Rock-solid 20ms master loop (50 ticks/sec; 5 ticks = 100ms = 1x 10Hz step)
+      function startEngineLoop() {
+        if (sim.timerId !== null) {
+          clearInterval(sim.timerId);
+        }
+        sim.timerId = setInterval(function () {
+          try {
+            if (!sim.running) return;
+            sim.tickCounter += sim.speed;
+            var stepsToRun = Math.floor(sim.tickCounter / 5);
+            if (stepsToRun > 0) {
+              sim.tickCounter = sim.tickCounter % 5;
+              for (var s = 0; s < stepsToRun; s++) {
+                if (sim.elapsed >= TOTAL_DURATION) break;
+                stepSimulation();
+              }
+              renderFrame();
+            }
+          } catch (err) {
+            showDiagError(err && err.message ? err.message : "Loop error");
+          }
+        }, 20);
+      }
+
+      function initApp() {
+        if (sim.initialized) return;
+        try {
+          cacheDom();
+          if (!el.streamCanvas || !el.clockText) {
+            return;
+          }
+          sim.initialized = true;
+          bindControls();
+          updateModeBadge();
+          resetSimulation();
+          startEngineLoop();
+        } catch (err) {
+          showDiagError(err && err.message ? err.message : "Initialization error");
+        }
+      }
+
+      // Execute immediately if DOM is already parsed, and also listen for DOMContentLoaded
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initApp);
+      } else {
+        initApp();
+      }
+      window.addEventListener("load", initApp);
+    })();
+  </script>
+</body>
+</html>
