@@ -1,0 +1,10 @@
+{
+  "v": "SL1",
+  "alg": "AES-256-GCM",
+  "kdf": "PBKDF2-SHA256",
+  "iter": 250000,
+  "audioTag": "7797cafe10ec",
+  "salt": "bGslJLdSwQOUxiArvcRU1g==",
+  "iv": "piUu2VEewbLBoU+8",
+  "ct": "CbEuUfHgjKuDX0b9aQGFUoGJZKJ5VmLIraoQNgDFwA=="
+}

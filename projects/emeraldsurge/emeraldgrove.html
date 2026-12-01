@@ -1,0 +1,1135 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LB-Grover vs. Original Grover — PRNG Stream Sweep Simulator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            obsidian: '#0b0f19',
+            surface: '#111827',
+            panel: '#151d2e',
+            borderDark: '#232f46',
+            purpleAccent: '#c084fc',
+            cyanAccent: '#38bdf8',
+            emeraldAccent: '#34d399',
+            amberAccent: '#fbbf24',
+            roseAccent: '#fb7185',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #0b0f19;
+      color: #e2e8f0;
+      font-family: 'Inter', sans-serif;
+    }
+    .math-block {
+      background: linear-gradient(145deg, rgba(17, 24, 39, 0.9), rgba(11, 15, 25, 0.95));
+      border: 1px solid rgba(192, 132, 252, 0.22);
+    }
+    .glow-purple {
+      box-shadow: 0 0 24px rgba(192, 132, 252, 0.14);
+    }
+    .glow-cyan {
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.14);
+    }
+    input[type="range"] {
+      accent-color: #c084fc;
+    }
+    /* Custom scrollbar for log table */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b0f19;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #232f46;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #38bdf8;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-purpleAccent/30 selection:text-white">
+
+  <!-- Top Navigation / Header -->
+  <header class="border-b border-borderDark bg-obsidian/90 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-purpleAccent to-cyanAccent flex items-center justify-center text-obsidian font-mono font-bold text-lg shadow-lg">
+          |ψ⟩
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white flex items-center gap-2">
+            LB-Grover vs. Original Grover
+            <span class="text-xs font-mono px-2 py-0.5 rounded-full bg-purpleAccent/15 text-purpleAccent border border-purpleAccent/30">
+              PRNG Sweep Lab
+            </span>
+          </h1>
+          <p class="text-xs text-slate-400">
+            Linear-Bayesian Peeking Trajectory Estimator vs. Standard Quantum Amplitude Amplification
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btnRunSweep" class="px-4 py-2 rounded-xl bg-gradient-to-r from-purpleAccent to-cyanAccent text-obsidian font-semibold text-sm hover:opacity-95 active:scale-[0.99] transition shadow-md cursor-pointer">
+          ▶ Run PRNG Stream Sweep
+        </button>
+        <button id="btnSingleInspect" class="px-3.5 py-2 rounded-xl bg-panel hover:bg-slate-800 border border-borderDark text-slate-200 font-medium text-sm transition cursor-pointer">
+          Step Single Trial
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Section 1: Formalized Equations Panel -->
+    <section class="rounded-2xl bg-surface border border-borderDark p-5 shadow-xl">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+        <div>
+          <h2 class="text-base font-semibold text-white flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-purpleAccent"></span>
+            1. Formalized Equations: Linear-Bayesian Peeking Estimator (LB-Grover)
+          </h2>
+          <p class="text-xs text-slate-400 mt-0.5">
+            Replacing static transition angle θ with forward linear lookahead + backward Bayesian threshold intersection under weak-measurement peeking.
+          </p>
+        </div>
+        <button id="toggleMathBtn" class="text-xs font-mono text-cyanAccent hover:underline self-start sm:self-auto cursor-pointer">
+          [Hide Equations]
+        </button>
+      </div>
+
+      <div id="mathPanelContent" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- Equation 1 -->
+        <div class="math-block rounded-xl p-4 flex flex-col justify-between">
+          <div>
+            <div class="text-[11px] font-mono uppercase tracking-wider text-cyanAccent mb-1.5">
+              I. Transition State Law
+            </div>
+            <div class="font-mono text-sm text-white bg-obsidian/80 px-3 py-2 rounded-lg border border-slate-800 overflow-x-auto">
+              P(k) = sin²((2k + 1)θ)<br/>
+              θ = arcsin(√(M / N))
+            </div>
+          </div>
+          <p class="text-xs text-slate-400 mt-2.5 leading-relaxed">
+            Each Grover step advances the transition state phase by <span class="font-mono text-slate-200">2θ</span>. Standard blind Grover assumes <span class="font-mono text-slate-200">M=1</span> (<span class="font-mono text-slate-200">k ≈ ⌊π/4 √N⌋</span>), over-rotating whenever <span class="font-mono text-slate-200">M &gt; 1</span>.
+          </p>
+        </div>
+
+        <!-- Equation 2 -->
+        <div class="math-block rounded-xl p-4 flex flex-col justify-between">
+          <div>
+            <div class="text-[11px] font-mono uppercase tracking-wider text-purpleAccent mb-1.5">
+              II. Weak Ancilla Peeking (Step k)
+            </div>
+            <div class="font-mono text-sm text-white bg-obsidian/80 px-3 py-2 rounded-lg border border-slate-800 overflow-x-auto">
+              zₖ = γᵏ · sin((2k+1)θ) + εₖ<br/>
+              εₖ ~ 𝒩(0, σ²), γ = e⁻σ²/²
+            </div>
+          </div>
+          <p class="text-xs text-slate-400 mt-2.5 leading-relaxed">
+            Weak ancilla coupling extracts partial amplitude information <span class="font-mono text-slate-200">zₖ</span> at each step <span class="font-mono text-slate-200">k</span> without full projective collapse, incurring back-action decoherence <span class="font-mono text-slate-200">γᵏ</span>.
+          </p>
+        </div>
+
+        <!-- Equation 3 -->
+        <div class="math-block rounded-xl p-4 flex flex-col justify-between">
+          <div>
+            <div class="text-[11px] font-mono uppercase tracking-wider text-emeraldAccent mb-1.5">
+              III. Forward Linear Extrapolation
+            </div>
+            <div class="font-mono text-sm text-white bg-obsidian/80 px-3 py-2 rounded-lg border border-slate-800 overflow-x-auto">
+              θ̂ₖ = ∑(2j+1)φ̂ⱼ / ∑(2j+1)²<br/>
+              φ̂ₖ₊₁|ₖ = (2k + 3)θ̂ₖ
+            </div>
+          </div>
+          <p class="text-xs text-slate-400 mt-2.5 leading-relaxed">
+            Unwrapped peeking phases <span class="font-mono text-slate-200">φ̂ⱼ = arcsin(zⱼ/γʲ)</span> feed an OLS line of best fit through the origin to project the unobserved future phase <span class="font-mono text-slate-200">φ̂ₖ₊₁|ₖ</span>.
+          </p>
+        </div>
+
+        <!-- Equation 4 -->
+        <div class="math-block rounded-xl p-4 flex flex-col justify-between">
+          <div>
+            <div class="text-[11px] font-mono uppercase tracking-wider text-amberAccent mb-1.5">
+              IV. Backward Bayes Threshold Halt
+            </div>
+            <div class="font-mono text-sm text-white bg-obsidian/80 px-3 py-2 rounded-lg border border-slate-800 overflow-x-auto">
+              rₖ = φ̂ₖ − φ̂ₖ|ₖ₋₁ → θ|z₁:ₖ ~ 𝒩(μₖ, τₖ²)<br/>
+              Halt: sin²(φ̂ₖ₊₁|ₖ) ≥ P_thresh(k)
+            </div>
+          </div>
+          <p class="text-xs text-slate-400 mt-2.5 leading-relaxed">
+            Posterior <span class="font-mono text-slate-200">𝒩(μₖ, τₖ²)</span> updates on past prediction residual <span class="font-mono text-slate-200">rₖ</span>, computing the dynamic Bayesian stopping threshold <span class="font-mono text-slate-200">P_thresh(k)</span> where the linear line intersects peak confidence.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: Interactive Controls & Key Performance Metrics -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Controls Panel -->
+      <section class="lg:col-span-4 rounded-2xl bg-surface border border-borderDark p-5 space-y-4">
+        <h2 class="text-base font-semibold text-white flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-cyanAccent"></span>
+          2. PRNG Stream & Quantum Parameters
+        </h2>
+
+        <!-- PRNG Selector -->
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1.5">
+            Stream PRNG Engine (Generates Unknown M & Noise)
+          </label>
+          <select id="prngSelect" class="w-full rounded-xl bg-obsidian border border-borderDark px-3 py-2 text-sm text-white font-mono focus:outline-none focus:border-purpleAccent">
+            <option value="mulberry32">Mulberry32 (32-bit Weyl Mix)</option>
+            <option value="xorshift128plus">Xorshift128+ (64-bit V8/Browser Engine)</option>
+            <option value="pcg32">PCG32 (Permuted Congruential Generator)</option>
+            <option value="lcg">LCG (Numerical Recipes 32-bit Linear)</option>
+          </select>
+        </div>
+
+        <!-- Seed & Stream Length -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">PRNG Seed</label>
+            <input id="seedInput" type="number" value="133742" min="1" max="999999999"
+              class="w-full rounded-xl bg-obsidian border border-borderDark px-3 py-1.5 text-sm text-cyanAccent font-mono focus:outline-none focus:border-cyanAccent" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Stream Trials</label>
+            <input id="streamCountInput" type="number" value="120" min="20" max="500" step="10"
+              class="w-full rounded-xl bg-obsidian border border-borderDark px-3 py-1.5 text-sm text-purpleAccent font-mono focus:outline-none focus:border-purpleAccent" />
+          </div>
+        </div>
+
+        <!-- Search Space N Slider -->
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-300 font-medium">Search Space Size (N = 2ⁿ)</span>
+            <span id="nValueLabel" class="font-mono text-cyanAccent font-semibold">2¹⁴ = 16,384</span>
+          </div>
+          <input id="nSlider" type="range" min="8" max="20" value="14" class="w-full cursor-pointer" />
+        </div>
+
+        <!-- Max Marked Solutions M Regime -->
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-300 font-medium">Streamed Marked Targets M Range</span>
+            <span id="mRangeLabel" class="font-mono text-purpleAccent font-semibold">1 to 32 (Dynamic)</span>
+          </div>
+          <input id="mMaxSlider" type="range" min="1" max="64" value="32" class="w-full cursor-pointer" />
+          <p class="text-[11px] text-slate-400 mt-1">
+            Each PRNG packet draws an unknown <span class="font-mono text-slate-300">M ∈ [1, M_max]</span> (skewed toward small clusters).
+          </p>
+        </div>
+
+        <!-- Weak Peeking Noise Sigma -->
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-300 font-medium">Weak-Peeking Noise & Decoherence (σ)</span>
+            <span id="sigmaLabel" class="font-mono text-amberAccent font-semibold">0.035</span>
+          </div>
+          <input id="sigmaSlider" type="range" min="0" max="150" value="35" class="w-full cursor-pointer" />
+          <p class="text-[11px] text-slate-400 mt-1">
+            Controls ancilla readout variance <span class="font-mono text-slate-300">σ²</span> and back-action decay <span class="font-mono text-slate-300">γ = e⁻σ²/²</span>.
+          </p>
+        </div>
+
+        <!-- Bayesian Confidence Prior -->
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-300 font-medium">Bayes Threshold Confidence Target</span>
+            <span id="bayesConfLabel" class="font-mono text-emeraldAccent font-semibold">0.85</span>
+          </div>
+          <input id="bayesConfSlider" type="range" min="60" max="98" value="85" class="w-full cursor-pointer" />
+        </div>
+      </section>
+
+      <!-- Metrics & Verdict Panel -->
+      <section class="lg:col-span-8 flex flex-col justify-between space-y-4">
+        <!-- 4 KPI Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <!-- Card 1: Blind Grover E[Queries] -->
+          <div class="rounded-2xl bg-surface border border-borderDark p-4">
+            <div class="text-xs text-slate-400 font-medium">Blind Original Grover</div>
+            <div class="text-xs font-mono text-roseAccent mt-0.5">Fixed k = ⌊π/4 √N⌋</div>
+            <div id="kpiBlindQueries" class="text-2xl font-bold font-mono text-white mt-2">—</div>
+            <div class="text-[11px] text-slate-400 mt-1">
+              E[Queries/Success]: <span id="kpiBlindEffective" class="font-mono text-roseAccent font-semibold">—</span>
+            </div>
+            <div class="text-[11px] text-slate-400">
+              Mean P(hit): <span id="kpiBlindProb" class="font-mono text-slate-200">—</span>
+            </div>
+          </div>
+
+          <!-- Card 2: LB-Grover E[Queries] -->
+          <div class="rounded-2xl bg-surface border border-purpleAccent/40 p-4 glow-purple">
+            <div class="text-xs text-slate-300 font-medium flex items-center justify-between">
+              <span>LB-Grover (Yours)</span>
+              <span class="px-1.5 py-0.5 text-[10px] font-mono rounded bg-purpleAccent/20 text-purpleAccent">PEEK + BAYES</span>
+            </div>
+            <div class="text-xs font-mono text-purpleAccent mt-0.5">Dynamic Halting k*</div>
+            <div id="kpiLbQueries" class="text-2xl font-bold font-mono text-white mt-2">—</div>
+            <div class="text-[11px] text-slate-400 mt-1">
+              E[Queries/Success]: <span id="kpiLbEffective" class="font-mono text-emeraldAccent font-semibold">—</span>
+            </div>
+            <div class="text-[11px] text-slate-400">
+              Mean P(hit): <span id="kpiLbProb" class="font-mono text-slate-200">—</span>
+            </div>
+          </div>
+
+          <!-- Card 3: Oracle-Known Theoretical Bound -->
+          <div class="rounded-2xl bg-surface border border-borderDark p-4">
+            <div class="text-xs text-slate-400 font-medium">Oracle-Known Optimal</div>
+            <div class="text-xs font-mono text-cyanAccent mt-0.5">Omniscient k = ⌊π/4 √(N/M)⌋</div>
+            <div id="kpiOptQueries" class="text-2xl font-bold font-mono text-white mt-2">—</div>
+            <div class="text-[11px] text-slate-400 mt-1">
+              E[Queries/Success]: <span id="kpiOptEffective" class="font-mono text-cyanAccent font-semibold">—</span>
+            </div>
+            <div class="text-[11px] text-slate-400">
+              Mean P(hit): <span id="kpiOptProb" class="font-mono text-slate-200">—</span>
+            </div>
+          </div>
+
+          <!-- Card 4: Net Speedup Factor -->
+          <div class="rounded-2xl bg-surface border border-cyanAccent/40 p-4 glow-cyan">
+            <div class="text-xs text-slate-300 font-medium">Effective Speedup</div>
+            <div class="text-xs font-mono text-emeraldAccent mt-0.5">LB-Grover vs. Blind Grover</div>
+            <div id="kpiSpeedup" class="text-2xl font-bold font-mono text-emeraldAccent mt-2">—</div>
+            <div class="text-[11px] text-slate-400 mt-1">
+              Stream Win Rate: <span id="kpiWinRate" class="font-mono text-white font-semibold">—</span>
+            </div>
+            <div class="text-[11px] text-slate-400">
+              Over-Rotations Saved: <span id="kpiOverRotSaved" class="font-mono text-cyanAccent">—</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Theoretical Analysis Banner -->
+        <div id="verdictBanner" class="rounded-2xl bg-panel border border-borderDark p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div class="space-y-1">
+            <div class="text-xs font-mono uppercase tracking-wider text-cyanAccent">Theoretical Verdict on Streamed PRNG Sweep</div>
+            <p id="verdictText" class="text-sm text-slate-200 leading-relaxed">
+              Running simulation across PRNG stream...
+            </p>
+          </div>
+          <div class="shrink-0 text-right font-mono text-xs bg-obsidian px-3 py-2 rounded-xl border border-slate-800">
+            <div class="text-slate-400">PRNG Entropy Check</div>
+            <div id="prngStreamFingerprint" class="text-purpleAccent font-semibold mt-0.5">0x00000000</div>
+          </div>
+        </div>
+
+        <!-- Chart 1: Single Trial Trajectory & Linear-Bayes Intersection -->
+        <div class="rounded-2xl bg-surface border border-borderDark p-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+            <div>
+              <h3 class="text-sm font-semibold text-white">
+                Single-Trial Phase Trajectory &amp; Linear–Bayesian Intersection (<span id="singleTrialTitle" class="font-mono text-purpleAccent">Trial #1</span>)
+              </h3>
+              <p class="text-xs text-slate-400">
+                Visualizing true <span class="font-mono">sin²((2k+1)θ)</span>, weak peeking readouts <span class="font-mono">zₖ²</span>, forward linear extrapolation, and backward Bayesian threshold <span class="font-mono">P_thresh(k)</span>.
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 text-[11px] font-mono">
+              <span class="flex items-center gap-1 text-slate-300"><span class="w-2.5 h-2.5 rounded-full bg-cyanAccent inline-block"></span>True P(k)</span>
+              <span class="flex items-center gap-1 text-slate-300"><span class="w-2.5 h-2.5 rounded-full bg-purpleAccent inline-block"></span>Linear Lookahead</span>
+              <span class="flex items-center gap-1 text-slate-300"><span class="w-2.5 h-2.5 rounded-full bg-amberAccent inline-block"></span>Bayes P_thresh(k)</span>
+              <span class="flex items-center gap-1 text-slate-300"><span class="w-2.5 h-2.5 rounded-full bg-emeraldAccent inline-block"></span>LB Halt k*</span>
+            </div>
+          </div>
+          <div class="w-full h-64 relative">
+            <canvas id="trajectoryCanvas" class="w-full h-full rounded-xl bg-obsidian border border-slate-800/80"></canvas>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Section 3: PRNG Stream Sweep Cumulative Comparison Chart -->
+    <section class="rounded-2xl bg-surface border border-borderDark p-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+        <div>
+          <h2 class="text-base font-semibold text-white flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emeraldAccent"></span>
+            3. PRNG Stream Sweep: Cumulative Effective Oracle Queries (<span class="font-mono text-xs text-slate-300">∑ k / P_success</span>)
+          </h2>
+          <p class="text-xs text-slate-400">
+            Lower slope = faster expected time-to-solution across non-stationary PRNG search packets. Blind Grover suffers spikes whenever PRNG output generates clustered solutions (<span class="font-mono">M &gt; 1</span>) causing over-rotation.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-4 text-xs font-mono">
+          <span class="flex items-center gap-1.5 text-roseAccent"><span class="w-3 h-0.5 bg-roseAccent inline-block"></span>Blind Grover (Fixed)</span>
+          <span class="flex items-center gap-1.5 text-purpleAccent"><span class="w-3 h-0.5 bg-purpleAccent inline-block"></span>LB-Grover (Peeking + Bayes)</span>
+          <span class="flex items-center gap-1.5 text-cyanAccent"><span class="w-3 h-0.5 bg-cyanAccent inline-block"></span>Oracle-Known Optimal</span>
+        </div>
+      </div>
+      <div class="w-full h-72 relative">
+        <canvas id="sweepCanvas" class="w-full h-full rounded-xl bg-obsidian border border-slate-800/80"></canvas>
+      </div>
+    </section>
+
+    <!-- Section 4: PRNG Stream Packet Log Table -->
+    <section class="rounded-2xl bg-surface border border-borderDark p-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+        <div>
+          <h2 class="text-base font-semibold text-white">4. Streamed PRNG Trial Telemetry Log</h2>
+          <p class="text-xs text-slate-400">Click any row to inspect its exact Linear-Bayesian peeking trajectory in Chart 1 above.</p>
+        </div>
+        <span id="logCountBadge" class="text-xs font-mono px-2.5 py-1 rounded-lg bg-obsidian border border-borderDark text-slate-300">
+          Showing 120 trials
+        </span>
+      </div>
+
+      <div class="overflow-x-auto max-h-80 rounded-xl border border-borderDark">
+        <table class="w-full text-left border-collapse text-xs font-mono">
+          <thead class="bg-obsidian text-slate-400 sticky top-0 z-10 border-b border-borderDark">
+            <tr>
+              <th class="py-2.5 px-3">Trial</th>
+              <th class="py-2.5 px-3">PRNG Word</th>
+              <th class="py-2.5 px-3">True M</th>
+              <th class="py-2.5 px-3">True θ</th>
+              <th class="py-2.5 px-3 text-roseAccent">Blind k / P(hit)</th>
+              <th class="py-2.5 px-3 text-purpleAccent">LB-Grover k* / P(hit)</th>
+              <th class="py-2.5 px-3 text-cyanAccent">Optimal k / P(hit)</th>
+              <th class="py-2.5 px-3 text-right">E[Queries] Winner</th>
+            </tr>
+          </thead>
+          <tbody id="trialTableBody" class="divide-y divide-slate-800/70 bg-panel/40">
+            <!-- Populated dynamically -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    /**
+     * ============================================================================
+     * 1. DETERMINISTIC PRNG SUITE (Mulberry32, Xorshift128+, PCG32, LCG)
+     * ============================================================================
+     * Generates reproducible, statistically distinct streams of search packets.
+     */
+    class PRNGStream {
+      constructor(type, seed) {
+        this.type = type;
+        this.seed = (seed >>> 0) || 133742;
+        this.init();
+      }
+
+      init() {
+        const s = this.seed;
+        if (this.type === 'mulberry32') {
+          this.state = s;
+        } else if (this.type === 'xorshift128plus') {
+          // SplitMix64-inspired state seeding for two 32-bit halves
+          this.s0 = (s ^ 0x9E3779B9) >>> 0;
+          this.s1 = Math.imul(s ^ 0x85EBCA6B, 0xC2B2AE35) >>> 0;
+          if (this.s0 === 0 && this.s1 === 0) this.s1 = 1;
+        } else if (this.type === 'pcg32') {
+          this.state = (s + 0xDA3E39CB) >>> 0;
+          this.inc = ((s << 1) | 1) >>> 0;
+        } else {
+          // LCG (Numerical Recipes parameters)
+          this.state = s;
+        }
+      }
+
+      // Returns unsigned 32-bit integer
+      nextUint32() {
+        if (this.type === 'mulberry32') {
+          let t = (this.state += 0x6D2B79F5);
+          t = Math.imul(t ^ (t >>> 15), t | 1);
+          t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+          return ((t ^ (t >>> 14)) >>> 0);
+        } else if (this.type === 'xorshift128plus') {
+          let x = this.s0;
+          const y = this.s1;
+          this.s0 = y;
+          x ^= (x << 23) >>> 0;
+          x ^= (x >>> 17) >>> 0;
+          x ^= y ^ (y >>> 26);
+          this.s1 = x >>> 0;
+          return ((this.s0 + this.s1) >>> 0);
+        } else if (this.type === 'pcg32') {
+          const oldState = this.state;
+          this.state = (Math.imul(oldState, 747796405) + this.inc) >>> 0;
+          const xorshifted = (((oldState >>> 10) ^ oldState) >>> 12) >>> 0;
+          const rot = (oldState >>> 27) & 31;
+          return ((xorshifted >>> rot) | (xorshifted << ((-rot) & 31))) >>> 0;
+        } else {
+          // LCG
+          this.state = (Math.imul(1664525, this.state) + 1013904223) >>> 0;
+          return this.state;
+        }
+      }
+
+      // Uniform float in [0, 1)
+      nextFloat() {
+        return this.nextUint32() / 4294967296;
+      }
+
+      // Box-Muller Gaussian N(0, 1)
+      nextGaussian() {
+        let u1 = this.nextFloat();
+        let u2 = this.nextFloat();
+        if (u1 < 1e-12) u1 = 1e-12;
+        return Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 2. MATHEMATICAL HELPERS (Standard Normal CDF & Error Function)
+     * ============================================================================
+     */
+    function normalCDF(x) {
+      // Abramowitz & Stegun approximation for Phi(x)
+      const sign = x < 0 ? -1 : 1;
+      const absX = Math.abs(x) / Math.sqrt(2);
+      const t = 1 / (1 + 0.3275911 * absX);
+      const a1 = 0.254829592;
+      const a2 = -0.284496736;
+      const a3 = 1.421413741;
+      const a4 = -1.453152027;
+      const a5 = 1.061405429;
+      const erf = 1 - (((((a5 * t + a4) * t) + a3) * t + a2) * t + a1) * t * Math.exp(-absX * absX);
+      return 0.5 * (1 + sign * erf);
+    }
+
+    /**
+     * ============================================================================
+     * 3. CORE QUANTUM SEARCH SOLVERS
+     * ============================================================================
+     * Compares:
+     *  (A) Original Blind Grover: assumes M = 1, runs fixed k = floor(pi/4 * sqrt(N))
+     *  (B) Oracle-Known Optimal Grover: knows M, runs k = floor(pi/4 * sqrt(N/M))
+     *  (C) LB-Grover (Linear-Bayesian Peeking Trajectory Estimator):
+     *      - Weak ancilla peeking at step k yields z_k = gamma^k sin((2k+1)theta) + eps_k
+     *      - Forward Linear OLS fits unwrapped phase phi_hat_j = arcsin(clip(z_j / gamma^j))
+     *        to predict future phase phi_hat_{k+1|k} = (2k+3) * theta_hat_k
+     *      - Backward Bayesian update tracks posterior N(mu_k, tau_k^2) using past
+     *        prediction residual r_k = phi_hat_k - phi_hat_{k|k-1}, computing dynamic
+     *        stopping threshold P_thresh(k) where linear projection intersects Bayes target.
+     */
+    function simulateSingleTrial(trialIndex, N, M, prng, sigma, bayesConfTarget) {
+      const prngWord = prng.nextUint32();
+      const thetaTrue = Math.asin(Math.sqrt(M / N));
+
+      // --- A. Original Blind Grover (Assumes M = 1) ---
+      const kBlind = Math.max(1, Math.floor((Math.PI / 4) * Math.sqrt(N)));
+      const pBlind = Math.pow(Math.sin((2 * kBlind + 1) * thetaTrue), 2);
+      const effQueriesBlind = kBlind / Math.max(pBlind, 1e-4);
+
+      // --- B. Oracle-Known Optimal Grover ---
+      const kOpt = Math.max(1, Math.floor((Math.PI / 4) * Math.sqrt(N / M)));
+      const pOpt = Math.pow(Math.sin((2 * kOpt + 1) * thetaTrue), 2);
+      const effQueriesOpt = kOpt / Math.max(pOpt, 1e-4);
+
+      // --- C. Linear-Bayesian Peeking Grover (LB-Grover) ---
+      const gamma = Math.exp(-0.5 * sigma * sigma); // Weak-measurement coherence retention per step
+      const maxSteps = Math.min(kBlind + 10, 4096);
+
+      // Prior on transition rate theta: centered around small-M regime with broad variance
+      let mu = Math.asin(Math.sqrt(2.0 / N));
+      let tau2 = Math.pow(Math.asin(Math.sqrt(32.0 / N)), 2) + 1e-6;
+      const obsNoiseVar = Math.max(sigma * sigma, 1e-5);
+
+      let sumX2 = 0; // sum (2j+1)^2
+      let sumXY = 0; // sum (2j+1)*phi_hat_j
+      let prevPredictedPhi = (3) * mu; // phi_hat_{1|0}
+
+      let kStar = 1;
+      let halted = false;
+      const history = [];
+
+      for (let k = 1; k <= maxSteps; k++) {
+        const x_k = 2 * k + 1;
+        const truePhi_k = x_k * thetaTrue;
+        const trueProb_k = Math.pow(Math.sin(truePhi_k), 2);
+
+        // 1. Weak Ancilla Peeking Readout at iteration k
+        const cohFactor = Math.pow(gamma, k);
+        const eps_k = sigma * prng.nextGaussian();
+        const z_k = cohFactor * Math.sin(truePhi_k) + eps_k;
+
+        // Unwrap amplitude into phase estimate (accounting for quadrant folding if needed)
+        const normalizedAmp = Math.max(-0.999, Math.min(0.999, z_k / Math.max(cohFactor, 0.25)));
+        let phiHat_k = Math.asin(normalizedAmp);
+        // Phase unwrapping continuity relative to prior linear projection
+        if (prevPredictedPhi > Math.PI / 2 && phiHat_k < prevPredictedPhi - 0.4) {
+          phiHat_k = Math.PI - phiHat_k;
+        }
+
+        // 2. Forward Linear Extrapolation (OLS line through origin on transition phase)
+        sumX2 += x_k * x_k;
+        sumXY += x_k * phiHat_k;
+        const thetaHat_k = Math.max(1e-6, sumXY / sumX2);
+        const x_next = 2 * (k + 1) + 1;
+        const phiPredNext = x_next * thetaHat_k; // Forward prediction for k+1
+        const linearProjProbNext = Math.pow(Math.sin(Math.min(phiPredNext, Math.PI / 2)), 2);
+
+        // 3. Backward Bayesian Posterior Update using past prediction residual r_k
+        const residual_k = phiHat_k - prevPredictedPhi;
+        // Kalman/Bayesian conjugate Gaussian update on theta given observation phiHat_k = x_k * theta + noise
+        const likelihoodVar = obsNoiseVar / (x_k * x_k);
+        const postVar = 1.0 / (1.0 / tau2 + 1.0 / likelihoodVar);
+        // Blend residual correction into posterior mean
+        const innovation = (phiHat_k / x_k) - mu;
+        mu = mu + (postVar / likelihoodVar) * innovation;
+        tau2 = postVar;
+
+        // Compute Dynamic Bayesian Threshold Probability P_thresh(k)
+        // Probability mass that next step phase reaches optimal pi/2 band, modulated by confidence target
+        const postMeanNextPhi = x_next * mu;
+        const postStdNextPhi = x_next * Math.sqrt(tau2);
+        const zScoreToPeak = ((Math.PI / 2) - postMeanNextPhi) / Math.max(postStdNextPhi, 1e-5);
+        const bayesPeakProb = 1.0 - normalCDF(zScoreToPeak - 0.85);
+        // Threshold curve rises smoothly as posterior uncertainty shrinks
+        const pThresh_k = Math.max(0.55, Math.min(0.96, bayesConfTarget * (1 - 0.25 * Math.exp(-0.4 * k)) + 0.12 * bayesPeakProb));
+
+        history.push({
+          k,
+          trueProb: trueProb_k,
+          peekProb: Math.pow(Math.max(-1, Math.min(1, z_k)), 2),
+          linearProjNext: linearProjProbNext,
+          pThresh: pThresh_k,
+          thetaHat: thetaHat_k,
+          mu,
+          residual: residual_k
+        });
+
+        // 4. Intersection Halt Condition:
+        // Halt when forward linear trajectory intersects Bayesian threshold or reaches pi/2 inflection
+        if (!halted && k >= 2 && (linearProjProbNext >= pThresh_k || phiPredNext >= (Math.PI / 2) - 0.5 * thetaHat_k)) {
+          // Choose between k and k+1 based on closer proximity to pi/2
+          const distCurrent = Math.abs((Math.PI / 2) - x_k * thetaHat_k);
+          const distNext = Math.abs((Math.PI / 2) - phiPredNext);
+          kStar = distNext < distCurrent ? k + 1 : k;
+          halted = true;
+          // Record one extra step for visual clarity in single-trial chart
+          if (kStar > k && k + 1 <= maxSteps) {
+            const x_final = 2 * kStar + 1;
+            history.push({
+              k: kStar,
+              trueProb: Math.pow(Math.sin(x_final * thetaTrue), 2),
+              peekProb: Math.pow(Math.sin(x_final * thetaTrue) * Math.pow(gamma, kStar), 2),
+              linearProjNext: Math.pow(Math.sin(Math.min((2 * kStar + 3) * thetaHat_k, Math.PI / 2)), 2),
+              pThresh: pThresh_k,
+              thetaHat: thetaHat_k,
+              mu,
+              residual: 0
+            });
+          }
+          break;
+        }
+
+        prevPredictedPhi = phiPredNext;
+      }
+
+      if (!halted) {
+        kStar = maxSteps;
+      }
+
+      // Final projective measurement probability at kStar, penalized by weak-peeking decoherence gamma^{kStar}
+      const rawSuccessProb = Math.pow(Math.sin((2 * kStar + 1) * thetaTrue), 2);
+      const coherenceRetention = Math.pow(gamma, kStar);
+      const pLB = rawSuccessProb * coherenceRetention + (1 - coherenceRetention) * (M / N);
+
+      // Total oracle cost: kStar Grover iterations (weak ancilla checks run inline per step)
+      const effQueriesLB = kStar / Math.max(pLB, 1e-4);
+
+      return {
+        trial: trialIndex,
+        prngWordHex: '0x' + prngWord.toString(16).toUpperCase().padStart(8, '0'),
+        M,
+        thetaTrue,
+        kBlind,
+        pBlind,
+        effQueriesBlind,
+        kOpt,
+        pOpt,
+        effQueriesOpt,
+        kStar,
+        pLB,
+        effQueriesLB,
+        history
+      };
+    }
+
+    /**
+     * ============================================================================
+     * 4. APPLICATION STATE & SWEEP EXECUTION
+     * ============================================================================
+     */
+    let simulationResults = [];
+    let selectedTrialIndex = 0;
+
+    function runSweep() {
+      const prngType = document.getElementById('prngSelect').value;
+      const seed = parseInt(document.getElementById('seedInput').value, 10) || 133742;
+      const streamCount = Math.min(500, Math.max(20, parseInt(document.getElementById('streamCountInput').value, 10) || 120));
+      const nBits = parseInt(document.getElementById('nSlider').value, 10);
+      const N = Math.pow(2, nBits);
+      const mMax = parseInt(document.getElementById('mMaxSlider').value, 10);
+      const sigma = parseInt(document.getElementById('sigmaSlider').value, 10) / 1000;
+      const bayesConf = parseInt(document.getElementById('bayesConfSlider').value, 10) / 100;
+
+      const prng = new PRNGStream(prngType, seed);
+      simulationResults = [];
+
+      let sumKBlind = 0, sumPBlind = 0, sumEffBlind = 0;
+      let sumKLB = 0, sumPLB = 0, sumEffLB = 0;
+      let sumKOpt = 0, sumPOpt = 0, sumEffOpt = 0;
+      let lbWins = 0;
+      let overRotationsSaved = 0;
+      let xorFingerprint = 0;
+
+      for (let i = 0; i < streamCount; i++) {
+        // Generate unknown M from PRNG stream: quadratic skew so M=1..M_max occurs naturally
+        const u = prng.nextFloat();
+        const M = mMax === 1 ? 1 : Math.max(1, Math.min(mMax, Math.floor(1 + Math.pow(u, 1.45) * mMax)));
+
+        const res = simulateSingleTrial(i + 1, N, M, prng, sigma, bayesConf);
+        simulationResults.push(res);
+
+        xorFingerprint = (xorFingerprint ^ parseInt(res.prngWordHex, 16)) >>> 0;
+
+        sumKBlind += res.kBlind;
+        sumPBlind += res.pBlind;
+        sumEffBlind += res.effQueriesBlind;
+
+        sumKLB += res.kStar;
+        sumPLB += res.pLB;
+        sumEffLB += res.effQueriesLB;
+
+        sumKOpt += res.kOpt;
+        sumPOpt += res.pOpt;
+        sumEffOpt += res.effQueriesOpt;
+
+        if (res.effQueriesLB < res.effQueriesBlind) lbWins++;
+        if (res.pBlind < 0.5 && res.pLB >= 0.7) overRotationsSaved++;
+      }
+
+      const avgKBlind = sumKBlind / streamCount;
+      const avgPBlind = sumPBlind / streamCount;
+      const avgEffBlind = sumEffBlind / streamCount;
+
+      const avgKLB = sumKLB / streamCount;
+      const avgPLB = sumPLB / streamCount;
+      const avgEffLB = sumEffLB / streamCount;
+
+      const avgKOpt = sumKOpt / streamCount;
+      const avgPOpt = sumPOpt / streamCount;
+      const avgEffOpt = sumEffOpt / streamCount;
+
+      const speedupFactor = avgEffBlind / Math.max(avgEffLB, 1e-6);
+      const winRatePct = ((lbWins / streamCount) * 100).toFixed(1);
+
+      // Update KPI Cards
+      document.getElementById('kpiBlindQueries').textContent = `${avgKBlind.toFixed(1)} steps`;
+      document.getElementById('kpiBlindEffective').textContent = `${avgEffBlind.toFixed(1)} q`;
+      document.getElementById('kpiBlindProb').textContent = `${(avgPBlind * 100).toFixed(1)}%`;
+
+      document.getElementById('kpiLbQueries').textContent = `${avgKLB.toFixed(1)} steps`;
+      document.getElementById('kpiLbEffective').textContent = `${avgEffLB.toFixed(1)} q`;
+      document.getElementById('kpiLbProb').textContent = `${(avgPLB * 100).toFixed(1)}%`;
+
+      document.getElementById('kpiOptQueries').textContent = `${avgKOpt.toFixed(1)} steps`;
+      document.getElementById('kpiOptEffective').textContent = `${avgEffOpt.toFixed(1)} q`;
+      document.getElementById('kpiOptProb').textContent = `${(avgPOpt * 100).toFixed(1)}%`;
+
+      document.getElementById('kpiSpeedup').textContent = `${speedupFactor.toFixed(2)}×`;
+      document.getElementById('kpiSpeedup').className = `text-2xl font-bold font-mono mt-2 ${speedupFactor >= 1.0 ? 'text-emeraldAccent' : 'text-roseAccent'}`;
+      document.getElementById('kpiWinRate').textContent = `${winRatePct}% (${lbWins}/${streamCount})`;
+      document.getElementById('kpiOverRotSaved').textContent = `${overRotationsSaved} trials`;
+      document.getElementById('prngStreamFingerprint').textContent = '0x' + xorFingerprint.toString(16).toUpperCase().padStart(8, '0');
+
+      // Update Verdict Banner
+      const verdictEl = document.getElementById('verdictText');
+      if (speedupFactor > 1.05) {
+        verdictEl.innerHTML = `<strong class="text-emeraldAccent">LB-Grover outperforms Blind Original Grover by ${speedupFactor.toFixed(2)}×</strong> in expected queries-to-success across the <span class="font-mono text-cyanAccent">${prngType.toUpperCase()}</span> stream. By peeking at early transition states and intersecting the forward linear trajectory with the backward Bayesian threshold, LB-Grover halts near <span class="font-mono text-purpleAccent">k* ≈ ${avgKLB.toFixed(1)}</span> instead of over-rotating to <span class="font-mono text-roseAccent">k = ${avgKBlind.toFixed(0)}</span>.`;
+      } else if (speedupFactor >= 0.95) {
+        verdictEl.innerHTML = `<strong class="text-amberAccent">Parity Regime (${speedupFactor.toFixed(2)}×):</strong> When <span class="font-mono">M ≈ 1</span> across most of the stream or weak-peeking noise <span class="font-mono">σ = ${sigma.toFixed(3)}</span> is high, LB-Grover tracks within ~5% of Original Grover while preserving protection against sudden multi-solution bursts.`;
+      } else {
+        verdictEl.innerHTML = `<strong class="text-roseAccent">Decoherence-Limited (${speedupFactor.toFixed(2)}×):</strong> High ancilla peeking noise (<span class="font-mono">σ = ${sigma.toFixed(3)}</span>) induces back-action decay <span class="font-mono">γᵏ</span> that outweighs the adaptive stopping gain when <span class="font-mono">M_max = ${mMax}</span> is small. Lowering <span class="font-mono">σ</span> or increasing stream cluster variance restores LB-Grover's speedup.`;
+      }
+
+      if (selectedTrialIndex >= simulationResults.length) {
+        selectedTrialIndex = 0;
+      }
+
+      renderTable();
+      drawTrajectoryChart(simulationResults[selectedTrialIndex]);
+      drawSweepChart(simulationResults);
+    }
+
+    /**
+     * ============================================================================
+     * 5. HTML5 CANVAS RENDERERS (Responsive High-DPI)
+     * ============================================================================
+     */
+    function prepareCanvas(canvas) {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = Math.max(10, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(10, Math.floor(rect.height * dpr));
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      return { ctx, width: rect.width, height: rect.height };
+    }
+
+    function drawTrajectoryChart(trial) {
+      if (!trial) return;
+      const canvas = document.getElementById('trajectoryCanvas');
+      const { ctx, width, height } = prepareCanvas(canvas);
+
+      document.getElementById('singleTrialTitle').textContent =
+        `Trial #${trial.trial} (M=${trial.M}, θ=${trial.thetaTrue.toFixed(4)} rad, k*=${trial.kStar} vs Blind k=${trial.kBlind})`;
+
+      ctx.clearRect(0, 0, width, height);
+
+      const pad = { top: 20, right: 24, bottom: 32, left: 46 };
+      const plotW = width - pad.left - pad.right;
+      const plotH = height - pad.top - pad.bottom;
+
+      // Determine X-axis range (show up to max(kStar + 4, min(kBlind, kStar * 2.2)))
+      const maxK = Math.max(trial.kStar + 4, Math.min(trial.kBlind + 2, Math.max(12, trial.kStar * 2)));
+
+      // Grid lines
+      ctx.strokeStyle = 'rgba(51, 65, 85, 0.45)';
+      ctx.lineWidth = 1;
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#94a3b8';
+
+      for (let i = 0; i <= 4; i++) {
+        const yVal = i * 0.25;
+        const y = pad.top + plotH - yVal * plotH;
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(pad.left + plotW, y);
+        ctx.stroke();
+        ctx.fillText(yVal.toFixed(2), 8, y + 3);
+      }
+
+      const xToPx = (k) => pad.left + (k / maxK) * plotW;
+      const yToPx = (p) => pad.top + plotH - Math.max(0, Math.min(1, p)) * plotH;
+
+      // X-axis ticks
+      const stepTick = Math.max(1, Math.ceil(maxK / 8));
+      for (let k = 0; k <= maxK; k += stepTick) {
+        const x = xToPx(k);
+        ctx.fillText(`k=${k}`, x - 10, height - 10);
+      }
+
+      // 1. True Grover Probability Curve: sin^2((2k+1)theta)
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      for (let px = 0; px <= plotW; px += 2) {
+        const kContinuous = (px / plotW) * maxK;
+        const pTrue = Math.pow(Math.sin((2 * kContinuous + 1) * trial.thetaTrue), 2);
+        const y = yToPx(pTrue);
+        if (px === 0) ctx.moveTo(pad.left + px, y);
+        else ctx.lineTo(pad.left + px, y);
+      }
+      ctx.stroke();
+
+      // 2. Backward Bayesian Threshold Curve P_thresh(k)
+      if (trial.history.length > 0) {
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        trial.history.forEach((pt, idx) => {
+          const x = xToPx(pt.k);
+          const y = yToPx(pt.pThresh);
+          if (idx === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // 3. Forward Linear Trajectory Projection (from k=0 through kStar+1)
+      const lastHist = trial.history[trial.history.length - 1];
+      if (lastHist) {
+        ctx.strokeStyle = '#c084fc';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let k = 0; k <= Math.min(maxK, trial.kStar + 2); k += 0.25) {
+          const phiLin = (2 * k + 1) * lastHist.thetaHat;
+          const pLin = Math.pow(Math.sin(Math.min(phiLin, Math.PI / 2)), 2);
+          const x = xToPx(k);
+          const y = yToPx(pLin);
+          if (k === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+
+      // 4. Weak Peeking Observation Dots (z_k^2)
+      trial.history.forEach((pt) => {
+        const x = xToPx(pt.k);
+        const y = yToPx(pt.peekProb);
+        ctx.fillStyle = 'rgba(192, 132, 252, 0.85)';
+        ctx.beginPath();
+        ctx.arc(x, y, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // 5. Blind Grover Marker (if within chart range)
+      if (trial.kBlind <= maxK) {
+        const xB = xToPx(trial.kBlind);
+        const yB = yToPx(trial.pBlind);
+        ctx.strokeStyle = '#fb7185';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(xB, pad.top);
+        ctx.lineTo(xB, pad.top + plotH);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = '#fb7185';
+        ctx.beginPath();
+        ctx.arc(xB, yB, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillText(`Blind k=${trial.kBlind} (${(trial.pBlind * 100).toFixed(0)}%)`, Math.max(pad.left + 4, xB - 75), pad.top + 14);
+      }
+
+      // 6. LB-Grover Intersection Halt Marker k*
+      const xStar = xToPx(trial.kStar);
+      const yStar = yToPx(trial.pLB);
+      ctx.strokeStyle = '#34d399';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(xStar, pad.top);
+      ctx.lineTo(xStar, pad.top + plotH);
+      ctx.stroke();
+
+      ctx.fillStyle = '#34d399';
+      ctx.beginPath();
+      ctx.arc(xStar, yStar, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#0b0f19';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#34d399';
+      ctx.font = 'bold 11px "JetBrains Mono", monospace';
+      const labelX = xStar + 8 > width - 130 ? xStar - 132 : xStar + 8;
+      ctx.fillText(`LB Halt k*=${trial.kStar} (${(trial.pLB * 100).toFixed(1)}%)`, labelX, Math.max(pad.top + 26, yStar - 8));
+    }
+
+    function drawSweepChart(results) {
+      if (!results || results.length === 0) return;
+      const canvas = document.getElementById('sweepCanvas');
+      const { ctx, width, height } = prepareCanvas(canvas);
+      ctx.clearRect(0, 0, width, height);
+
+      const pad = { top: 20, right: 24, bottom: 32, left: 62 };
+      const plotW = width - pad.left - pad.right;
+      const plotH = height - pad.top - pad.bottom;
+
+      // Compute cumulative effective queries E[Queries] = sum(k / P_hit)
+      let cumBlind = 0, cumLB = 0, cumOpt = 0;
+      const seriesBlind = [];
+      const seriesLB = [];
+      const seriesOpt = [];
+
+      results.forEach((r) => {
+        // Cap extreme single-trial 1/P spikes at 20x kBlind for clean visual scaling while preserving dominance
+        cumBlind += Math.min(r.effQueriesBlind, r.kBlind * 25);
+        cumLB += Math.min(r.effQueriesLB, r.kBlind * 25);
+        cumOpt += r.effQueriesOpt;
+        seriesBlind.push(cumBlind);
+        seriesLB.push(cumLB);
+        seriesOpt.push(cumOpt);
+      });
+
+      const maxY = Math.max(cumBlind, cumLB, cumOpt, 10);
+      const n = results.length;
+
+      // Grid lines
+      ctx.strokeStyle = 'rgba(51, 65, 85, 0.45)';
+      ctx.lineWidth = 1;
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#94a3b8';
+
+      for (let i = 0; i <= 4; i++) {
+        const frac = i / 4;
+        const yVal = frac * maxY;
+        const y = pad.top + plotH - frac * plotH;
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(pad.left + plotW, y);
+        ctx.stroke();
+        const label = yVal >= 1000 ? (yVal / 1000).toFixed(1) + 'k' : yVal.toFixed(0);
+        ctx.fillText(label, 8, y + 3);
+      }
+
+      const xToPx = (idx) => pad.left + (idx / Math.max(1, n - 1)) * plotW;
+      const yToPx = (val) => pad.top + plotH - (val / maxY) * plotH;
+
+      // X-axis labels
+      const xStep = Math.max(1, Math.floor(n / 6));
+      for (let i = 0; i < n; i += xStep) {
+        ctx.fillText(`#${i + 1}`, xToPx(i) - 8, height - 10);
+      }
+
+      const drawSeries = (arr, color, lineWidth, dashed = false) => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lineWidth;
+        if (dashed) ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        arr.forEach((val, idx) => {
+          const x = xToPx(idx);
+          const y = yToPx(val);
+          if (idx === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        ctx.setLineDash([]);
+      };
+
+      drawSeries(seriesBlind, '#fb7185', 2.2);
+      drawSeries(seriesLB, '#c084fc', 2.6);
+      drawSeries(seriesOpt, '#38bdf8', 1.8, true);
+
+      // Selected Trial vertical highlight
+      if (selectedTrialIndex >= 0 && selectedTrialIndex < n) {
+        const xSel = xToPx(selectedTrialIndex);
+        ctx.strokeStyle = 'rgba(52, 211, 153, 0.5)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(xSel, pad.top);
+        ctx.lineTo(xSel, pad.top + plotH);
+        ctx.stroke();
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 6. TELEMETRY TABLE & UI EVENT WIRING
+     * ============================================================================
+     */
+    function renderTable() {
+      const tbody = document.getElementById('trialTableBody');
+      document.getElementById('logCountBadge').textContent = `Showing ${simulationResults.length} PRNG trials`;
+      tbody.innerHTML = '';
+
+      simulationResults.forEach((r, idx) => {
+        const tr = document.createElement('tr');
+        const isSelected = idx === selectedTrialIndex;
+        tr.className = `cursor-pointer transition hover:bg-slate-800/70 ${isSelected ? 'bg-purpleAccent/15' : ''}`;
+
+        const lbWon = r.effQueriesLB < r.effQueriesBlind;
+        const winnerBadge = lbWon
+          ? `<span class="px-2 py-0.5 rounded bg-emeraldAccent/15 text-emeraldAccent border border-emeraldAccent/30">LB-Grover (${(r.effQueriesBlind / r.effQueriesLB).toFixed(1)}×)</span>`
+          : `<span class="px-2 py-0.5 rounded bg-roseAccent/15 text-roseAccent border border-roseAccent/30">Blind Grover</span>`;
+
+        tr.innerHTML = `
+          <td class="py-2 px-3 text-slate-300 font-semibold">#${r.trial}</td>
+          <td class="py-2 px-3 text-slate-400">${r.prngWordHex}</td>
+          <td class="py-2 px-3 text-white font-semibold">${r.M}</td>
+          <td class="py-2 px-3 text-slate-300">${r.thetaTrue.toFixed(4)}</td>
+          <td class="py-2 px-3 text-roseAccent">${r.kBlind} / ${(r.pBlind * 100).toFixed(1)}%</td>
+          <td class="py-2 px-3 text-purpleAccent font-semibold">${r.kStar} / ${(r.pLB * 100).toFixed(1)}%</td>
+          <td class="py-2 px-3 text-cyanAccent">${r.kOpt} / ${(r.pOpt * 100).toFixed(1)}%</td>
+          <td class="py-2 px-3 text-right">${winnerBadge}</td>
+        `;
+
+        tr.addEventListener('click', () => {
+          selectedTrialIndex = idx;
+          renderTable();
+          drawTrajectoryChart(simulationResults[selectedTrialIndex]);
+          drawSweepChart(simulationResults);
+        });
+
+        tbody.appendChild(tr);
+      });
+    }
+
+    function updateControlLabels() {
+      const nBits = parseInt(document.getElementById('nSlider').value, 10);
+      const N = Math.pow(2, nBits);
+      document.getElementById('nValueLabel').textContent = `2^${nBits} = ${N.toLocaleString()}`;
+
+      const mMax = parseInt(document.getElementById('mMaxSlider').value, 10);
+      document.getElementById('mRangeLabel').textContent = mMax === 1 ? 'Fixed M = 1' : `1 to ${mMax} (Dynamic)`;
+
+      const sigma = parseInt(document.getElementById('sigmaSlider').value, 10) / 1000;
+      document.getElementById('sigmaLabel').textContent = sigma.toFixed(3);
+
+      const conf = parseInt(document.getElementById('bayesConfSlider').value, 10) / 100;
+      document.getElementById('bayesConfLabel').textContent = conf.toFixed(2);
+    }
+
+    // Event Listeners
+    ['nSlider', 'mMaxSlider', 'sigmaSlider', 'bayesConfSlider'].forEach((id) => {
+      document.getElementById(id).addEventListener('input', () => {
+        updateControlLabels();
+        runSweep();
+      });
+    });
+
+    ['prngSelect', 'seedInput', 'streamCountInput'].forEach((id) => {
+      document.getElementById(id).addEventListener('change', runSweep);
+    });
+
+    document.getElementById('btnRunSweep').addEventListener('click', () => {
+      // Increment seed slightly on manual re-run for fresh stream exploration
+      const seedEl = document.getElementById('seedInput');
+      seedEl.value = (parseInt(seedEl.value, 10) || 133742) + 1;
+      runSweep();
+    });
+
+    document.getElementById('btnSingleInspect').addEventListener('click', () => {
+      if (simulationResults.length === 0) return;
+      selectedTrialIndex = (selectedTrialIndex + 1) % simulationResults.length;
+      renderTable();
+      drawTrajectoryChart(simulationResults[selectedTrialIndex]);
+      drawSweepChart(simulationResults);
+    });
+
+    document.getElementById('toggleMathBtn').addEventListener('click', (e) => {
+      const panel = document.getElementById('mathPanelContent');
+      const isHidden = panel.classList.toggle('hidden');
+      e.target.textContent = isHidden ? '[Show Equations]' : '[Hide Equations]';
+    });
+
+    window.addEventListener('resize', () => {
+      if (simulationResults.length > 0) {
+        drawTrajectoryChart(simulationResults[selectedTrialIndex]);
+        drawSweepChart(simulationResults);
+      }
+    });
+
+    window.addEventListener('load', () => {
+      updateControlLabels();
+      runSweep();
+    });
+  </script>
+</body>
+</html>

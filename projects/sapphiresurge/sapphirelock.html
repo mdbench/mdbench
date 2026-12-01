@@ -1,0 +1,1268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SapphireLock — MP3 Audio-Key Text Encryption</title>
+  <style>
+    /* =========================================================================
+       SapphireLock Design System: Deep Charcoal + Electric Purple & Cyan
+       100% Standalone Offline Single-File Application (Zero External Dependencies)
+       ========================================================================= */
+    :root {
+      --bg-void: #060913;
+      --bg-card: #0c1222;
+      --bg-card-alt: #11192e;
+      --bg-field: #080d1a;
+      --border-dim: rgba(148, 163, 184, 0.16);
+      --border-purple: rgba(192, 132, 252, 0.42);
+      --border-cyan: rgba(56, 189, 248, 0.42);
+      --text-main: #f1f5f9;
+      --text-sub: #94a3b8;
+      --text-muted: #64748b;
+      --purple: #c084fc;
+      --purple-deep: #9333ea;
+      --cyan: #38bdf8;
+      --cyan-bright: #00e5ff;
+      --ok: #2dd4bf;
+      --warn: #fbbf24;
+      --err: #fb7185;
+      --r-lg: 16px;
+      --r-md: 12px;
+      --r-sm: 8px;
+      --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background-color: var(--bg-void);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    body {
+      background-image:
+        radial-gradient(circle at 14% 0%, rgba(192, 132, 252, 0.15), transparent 44%),
+        radial-gradient(circle at 86% 2%, rgba(56, 189, 248, 0.14), transparent 46%);
+    }
+
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 22px 18px 56px;
+    }
+
+    /* Top Bar */
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 18px 22px;
+      background: linear-gradient(180deg, rgba(17, 25, 46, 0.95), rgba(12, 18, 34, 0.98));
+      border: 1px solid var(--border-dim);
+      border-radius: var(--r-lg);
+      box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.8);
+      margin-bottom: 18px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .logo-badge {
+      width: 46px;
+      height: 46px;
+      border-radius: var(--r-md);
+      background: linear-gradient(135deg, rgba(192, 132, 252, 0.22), rgba(56, 189, 248, 0.22));
+      border: 1px solid var(--border-purple);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: clamp(1.2rem, 2.5vw, 1.55rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+    }
+
+    .brand h1 span.p {
+      color: var(--purple);
+    }
+
+    .brand h1 span.c {
+      color: var(--cyan);
+    }
+
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 0.83rem;
+      color: var(--text-sub);
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .badge {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-cyan);
+      background: rgba(56, 189, 248, 0.1);
+      color: #bae6fd;
+    }
+
+    .badge.purple {
+      border-color: var(--border-purple);
+      background: rgba(192, 132, 252, 0.12);
+      color: #e9d5ff;
+    }
+
+    /* Mode Tabs */
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .tab-btn {
+      width: 100%;
+      justify-content: center;
+      padding: 12px 16px;
+      border-radius: var(--r-md);
+      border: 1px solid var(--border-dim);
+      background: var(--bg-card);
+      color: var(--text-sub);
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--text-main);
+      border-color: rgba(148, 163, 184, 0.35);
+    }
+
+    .tab-btn.active-encrypt {
+      color: #ffffff;
+      border-color: var(--border-purple);
+      background: linear-gradient(135deg, rgba(192, 132, 252, 0.18), rgba(147, 51, 234, 0.12));
+      box-shadow: 0 0 0 1px rgba(192, 132, 252, 0.25);
+    }
+
+    .tab-btn.active-decrypt {
+      color: #ffffff;
+      border-color: var(--border-cyan);
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.18), rgba(2, 132, 199, 0.12));
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25);
+    }
+
+    /* Layout & Cards */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 920px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: linear-gradient(180deg, rgba(17, 25, 46, 0.92), rgba(12, 18, 34, 0.98));
+      border: 1px solid var(--border-dim);
+      border-radius: var(--r-lg);
+      padding: 20px;
+      box-shadow: 0 14px 34px -18px rgba(0, 0, 0, 0.78);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 600;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-dim);
+    }
+
+    .dot-p {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--purple);
+      box-shadow: 0 0 10px var(--purple);
+      flex-shrink: 0;
+    }
+
+    .dot-c {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 10px var(--cyan);
+      flex-shrink: 0;
+    }
+
+    /* Dropzone */
+    .dropzone {
+      border: 2px dashed rgba(56, 189, 248, 0.35);
+      border-radius: var(--r-md);
+      padding: 18px 16px;
+      text-align: center;
+      background: rgba(8, 13, 26, 0.75);
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--purple);
+      background: rgba(192, 132, 252, 0.08);
+    }
+
+    .dropzone-title {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: #ffffff;
+      margin: 6px 0 2px;
+    }
+
+    .dropzone-sub {
+      font-size: 0.76rem;
+      color: var(--text-sub);
+      margin: 0;
+    }
+
+    /* Form Elements */
+    label.lbl {
+      display: block;
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--text-sub);
+      margin-bottom: 5px;
+    }
+
+    textarea, input[type="text"], input[type="password"] {
+      width: 100%;
+      background: var(--bg-field);
+      color: var(--text-main);
+      border: 1px solid var(--border-dim);
+      border-radius: var(--r-sm);
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    textarea {
+      min-height: 112px;
+      resize: vertical;
+    }
+
+    textarea:focus, input[type="text"]:focus, input[type="password"]:focus {
+      outline: none;
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.14);
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+      color: var(--text-sub);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .check-row input[type="checkbox"] {
+      accent-color: var(--purple);
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+
+    /* Buttons */
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    button {
+      font-family: var(--font-sans);
+      font-size: 0.84rem;
+      font-weight: 600;
+      padding: 10px 15px;
+      border-radius: var(--r-sm);
+      border: 1px solid var(--border-dim);
+      background: var(--bg-card-alt);
+      color: var(--text-main);
+      cursor: pointer;
+      transition: all 0.14s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    button:hover:not(:disabled) {
+      border-color: var(--cyan);
+      background: #17233f;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-purple {
+      background: linear-gradient(135deg, var(--purple), var(--purple-deep));
+      border-color: transparent;
+      color: #ffffff;
+    }
+
+    .btn-purple:hover:not(:disabled) {
+      background: linear-gradient(135deg, #d09ffd, #a855f7);
+    }
+
+    .btn-cyan {
+      background: linear-gradient(135deg, var(--cyan), #0284c7);
+      border-color: transparent;
+      color: #04101d;
+    }
+
+    .btn-cyan:hover:not(:disabled) {
+      background: linear-gradient(135deg, #67ccfa, #0ea5e9);
+    }
+
+    .btn-ghost-c {
+      border-color: var(--border-cyan);
+      background: rgba(56, 189, 248, 0.08);
+      color: #bae6fd;
+    }
+
+    .btn-ghost-p {
+      border-color: var(--border-purple);
+      background: rgba(192, 132, 252, 0.1);
+      color: #f3e8ff;
+    }
+
+    /* Telemetry & Metadata */
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 9px;
+    }
+
+    .meta-box {
+      background: var(--bg-field);
+      border: 1px solid var(--border-dim);
+      border-radius: var(--r-sm);
+      padding: 9px 11px;
+    }
+
+    .meta-k {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    .meta-v {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #ffffff;
+      margin-top: 2px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .fp-box {
+      background: var(--bg-field);
+      border: 1px solid var(--border-purple);
+      border-radius: var(--r-sm);
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: #e9d5ff;
+      word-break: break-all;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 112px;
+      background: var(--bg-field);
+      border: 1px solid var(--border-dim);
+      border-radius: var(--r-sm);
+    }
+
+    /* Alert / Status Bar */
+    .status-box {
+      padding: 11px 13px;
+      border-radius: var(--r-sm);
+      border: 1px solid var(--border-dim);
+      background: rgba(17, 25, 46, 0.9);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--text-sub);
+    }
+
+    .status-box.ok {
+      border-color: rgba(45, 212, 191, 0.45);
+      background: rgba(13, 148, 136, 0.14);
+      color: #99f6e4;
+    }
+
+    .status-box.warn {
+      border-color: rgba(251, 191, 36, 0.45);
+      background: rgba(217, 119, 6, 0.14);
+      color: #fde68a;
+    }
+
+    .status-box.err {
+      border-color: rgba(251, 113, 133, 0.5);
+      background: rgba(225, 29, 72, 0.16);
+      color: #fecdd3;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .hint-tag {
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      color: var(--cyan);
+    }
+
+    .footer {
+      margin-top: 22px;
+      text-align: center;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- Header -->
+    <header class="header">
+      <div class="brand">
+        <div class="logo-badge" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="11" width="16" height="10" rx="2" stroke="#c084fc" />
+            <path d="M8 11V7a4 4 0 0 1 8 0v4" stroke="#38bdf8" />
+            <circle cx="12" cy="16" r="1.5" fill="#38bdf8" />
+          </svg>
+        </div>
+        <div>
+          <h1><span class="c">Sapphire</span><span class="p">Lock</span></h1>
+          <p>Encrypt and decrypt text offline using an MP3 or audio file as key material (SHA-256 + PBKDF2 + AES-256-GCM)</p>
+        </div>
+      </div>
+      <div class="badge-row">
+        <span class="badge purple">AES-256-GCM</span>
+        <span class="badge">PBKDF2 · 250k iter · 16B salt</span>
+        <span class="badge purple">100% Client-Side</span>
+      </div>
+    </header>
+
+    <!-- Encrypt / Decrypt Mode Tabs -->
+    <div class="tabs" role="tablist" aria-label="SapphireLock Mode">
+      <button id="tabEncrypt" class="tab-btn active-encrypt" type="button" role="tab" aria-selected="true">
+        🔒 Encrypt Text with MP3
+      </button>
+      <button id="tabDecrypt" class="tab-btn" type="button" role="tab" aria-selected="false">
+        🔓 Decrypt Package with MP3
+      </button>
+    </div>
+
+    <!-- Global Status Banner -->
+    <div id="statusBanner" class="status-box" style="margin-bottom: 18px;">
+      Load an MP3 or audio file to derive your 256-bit audio key material.
+    </div>
+
+    <div class="main-grid">
+      <!-- Left Column: Encrypt or Decrypt Panel -->
+      <div>
+        <!-- ENCRYPT PANEL -->
+        <section id="panelEncrypt" class="card">
+          <h2 class="card-title"><span class="dot-p"></span>Encrypt Mode — MP3 Key + Plaintext</h2>
+
+          <div>
+            <label class="lbl">1. Select or Drop MP3 / Audio Password File</label>
+            <div id="dropzoneEncrypt" class="dropzone" tabindex="0" role="button" aria-label="Upload MP3 file for encryption">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#c084fc" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+              <div class="dropzone-title">Drop an MP3 (or audio) file here, or click to browse</div>
+              <p class="dropzone-sub">Combines decoded PCM waveform + 32-band spectral energy + raw MP3 file bytes</p>
+              <input id="fileEncrypt" type="file" accept="audio/mpeg,audio/mp3,audio/*" class="hidden" />
+            </div>
+          </div>
+
+          <label class="check-row">
+            <input id="includeRawBytesEncrypt" type="checkbox" checked />
+            <span>Include raw MP3 file bytes alongside decoded PCM &amp; spectral features in key digest</span>
+          </label>
+
+          <div>
+            <label class="lbl" for="plaintextInput">2. Plaintext Message to Encrypt</label>
+            <textarea id="plaintextInput" placeholder="Type or paste the secret text you want to lock with this MP3...">Deep swell at dawn — coordinates 29.6516, -82.3248</textarea>
+          </div>
+
+          <div>
+            <label class="lbl" for="pepperEncrypt">3. Optional Extra Passphrase / Pepper</label>
+            <input id="pepperEncrypt" type="password" placeholder="Optional extra secret (leave blank to use MP3 alone)" />
+          </div>
+
+          <div class="btn-row">
+            <button id="btnEncrypt" class="btn-purple" type="button">🔒 Encrypt with MP3 Key</button>
+            <button id="btnCopyEnvelope" class="btn-ghost-c" type="button" disabled>📋 Copy Envelope</button>
+            <button id="btnDownloadEnvelope" class="btn-ghost-p" type="button" disabled>⬇ Download .slock</button>
+          </div>
+
+          <div>
+            <label class="lbl">SapphireLock Ciphertext Package (SL1 Envelope)</label>
+            <textarea id="envelopeOutput" readonly placeholder="Encrypted SL1 envelope will appear here..."></textarea>
+          </div>
+        </section>
+
+        <!-- DECRYPT PANEL -->
+        <section id="panelDecrypt" class="card hidden">
+          <h2 class="card-title"><span class="dot-c"></span>Decrypt Mode — Supply Matching MP3 + Envelope</h2>
+
+          <div>
+            <label class="lbl">1. Select or Drop the Matching MP3 / Audio Password File</label>
+            <div id="dropzoneDecrypt" class="dropzone" tabindex="0" role="button" aria-label="Upload MP3 file for decryption">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+              <div class="dropzone-title">Drop the password MP3 file here, or click to browse</div>
+              <p class="dropzone-sub">Must match the audio file used during encryption</p>
+              <input id="fileDecrypt" type="file" accept="audio/mpeg,audio/mp3,audio/*" class="hidden" />
+            </div>
+          </div>
+
+          <label class="check-row">
+            <input id="includeRawBytesDecrypt" type="checkbox" checked />
+            <span>Include raw MP3 file bytes alongside decoded PCM &amp; spectral features in key digest</span>
+          </label>
+
+          <div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+              <label class="lbl" for="envelopeInput" style="margin: 0;">2. SapphireLock Envelope (Paste JSON or Load .slock / .json)</label>
+              <button id="btnLoadEnvelopeFile" class="btn-ghost-c" type="button" style="padding: 4px 9px; font-size: 0.74rem;">
+                📂 Load .slock File
+              </button>
+              <input id="envelopeFileInput" type="file" accept=".slock,.json,application/json,text/plain" class="hidden" />
+            </div>
+            <textarea id="envelopeInput" placeholder='Paste {"v":"SL1",...} envelope here or load a .slock file...'></textarea>
+          </div>
+
+          <div>
+            <label class="lbl" for="pepperDecrypt">3. Optional Extra Passphrase / Pepper (If Used)</label>
+            <input id="pepperDecrypt" type="password" placeholder="Leave blank if no extra passphrase was used" />
+          </div>
+
+          <div class="btn-row">
+            <button id="btnDecrypt" class="btn-cyan" type="button">🔓 Decrypt &amp; Verify</button>
+            <button id="btnClearDecrypt" type="button">Clear</button>
+          </div>
+
+          <div id="tagCheckBox" class="status-box hidden"></div>
+
+          <div>
+            <label class="lbl">Decrypted Plaintext</label>
+            <textarea id="decryptedOutput" readonly placeholder="Authenticated plaintext will appear here when decryption succeeds..."></textarea>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right Column: Audio Telemetry & Mini Waveform -->
+      <aside class="card">
+        <h2 class="card-title"><span class="dot-c"></span>Audio Key Telemetry &amp; Waveform</h2>
+
+        <div class="meta-grid">
+          <div class="meta-box">
+            <div class="meta-k">File Name</div>
+            <div id="metaName" class="meta-v">—</div>
+          </div>
+          <div class="meta-box">
+            <div class="meta-k">File Size</div>
+            <div id="metaSize" class="meta-v">—</div>
+          </div>
+          <div class="meta-box">
+            <div class="meta-k">Duration</div>
+            <div id="metaDuration" class="meta-v">—</div>
+          </div>
+          <div class="meta-box">
+            <div class="meta-k">Sample Rate / Ch</div>
+            <div id="metaRateCh" class="meta-v">—</div>
+          </div>
+        </div>
+
+        <div>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+            <label class="lbl" style="margin: 0;">Derived Audio Fingerprint (SHA-256)</label>
+            <span id="fingerprintTagBadge" class="hint-tag">Tag: —</span>
+          </div>
+          <div id="metaFingerprint" class="fp-box">No audio file loaded yet.</div>
+        </div>
+
+        <div>
+          <label class="lbl">Decoded Waveform Preview</label>
+          <canvas id="waveCanvas" height="112"></canvas>
+        </div>
+
+        <p style="margin: 0; font-size: 0.76rem; color: var(--text-sub);">
+          <strong>How it works:</strong> SapphireLock hashes decoded PCM samples, 32 spectral energy bands, and (optionally) raw MP3 bytes via <code>SHA-256</code>, stretches the material with <code>PBKDF2</code> (250,000 iterations + fresh 16-byte salt), and encrypts with <code>AES-256-GCM</code>. A short non-secret fingerprint tag lets you spot a mismatched MP3 before attempting decryption.
+        </p>
+      </aside>
+    </div>
+
+    <footer class="footer">
+      SapphireLock · Offline Web Crypto &amp; Web Audio API · Zero network calls or external scripts.
+    </footer>
+  </div>
+
+  <script>
+    /**
+     * SapphireLock — Offline MP3 Audio-Key Encryption & Decryption
+     * Zero external dependencies. Uses Web Crypto API + Web Audio API.
+     */
+    const PBKDF2_ITERATIONS = 250000;
+    const SALT_BYTES = 16;
+    const IV_BYTES = 12;
+
+    const state = {
+      mode: 'encrypt',
+      audioCtx: null,
+      loadedAudio: null, // { name, size, duration, sampleRate, channels, pcmPreview, digestBytes, digestHex, tagHex }
+      lastEnvelopeObj: null,
+      lastEnvelopeStr: '',
+    };
+
+    // =========================================================================
+    // UI & Encoding Helpers
+    // =========================================================================
+    function setStatus(message, tone = 'info') {
+      const el = document.getElementById('statusBanner');
+      el.textContent = message;
+      el.className = 'status-box' + (tone === 'ok' ? ' ok' : tone === 'warn' ? ' warn' : tone === 'err' ? ' err' : '');
+    }
+
+    function setTagCheck(message, tone = 'info') {
+      const el = document.getElementById('tagCheckBox');
+      el.classList.remove('hidden');
+      el.textContent = message;
+      el.className = 'status-box' + (tone === 'ok' ? ' ok' : tone === 'warn' ? ' warn' : tone === 'err' ? ' err' : '');
+    }
+
+    function hideTagCheck() {
+      document.getElementById('tagCheckBox').classList.add('hidden');
+    }
+
+    function formatBytes(bytes) {
+      if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+      const units = ['B', 'KB', 'MB', 'GB'];
+      const idx = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+      const val = bytes / Math.pow(1024, idx);
+      return `${val.toFixed(idx === 0 ? 0 : 2)} ${units[idx]}`;
+    }
+
+    function bytesToHex(arr) {
+      return Array.from(arr, (b) => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function bytesToBase64(arr) {
+      let bin = '';
+      const step = 0x8000;
+      for (let i = 0; i < arr.length; i += step) {
+        bin += String.fromCharCode.apply(null, arr.subarray(i, i + step));
+      }
+      return btoa(bin);
+    }
+
+    function base64ToBytes(b64) {
+      const bin = atob(b64.trim());
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) {
+        out[i] = bin.charCodeAt(i);
+      }
+      return out;
+    }
+
+    function ensureAudioContext() {
+      if (!state.audioCtx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) {
+          throw new Error('Web Audio API is not supported in this browser.');
+        }
+        state.audioCtx = new AudioCtx();
+      }
+      if (state.audioCtx.state === 'suspended') {
+        state.audioCtx.resume().catch(() => {});
+      }
+      return state.audioCtx;
+    }
+
+    function copyToClipboardFallback(text, onDone) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        onDone(true);
+      } catch (_) {
+        onDone(false);
+      } finally {
+        document.body.removeChild(ta);
+      }
+    }
+
+    // =========================================================================
+    // Audio Decoding, Feature Extraction & SHA-256 Digest Derivation
+    // =========================================================================
+    async function hashRawBytes(rawBytes) {
+      const buf = await crypto.subtle.digest('SHA-256', rawBytes);
+      return new Uint8Array(buf);
+    }
+
+    async function deriveAudioDigestFromFile(file, includeRawBytes) {
+      const rawBuffer = await file.arrayBuffer();
+      const rawBytes = new Uint8Array(rawBuffer);
+      const rawHash = includeRawBytes ? await hashRawBytes(rawBytes) : new Uint8Array(0);
+
+      let decoded = null;
+      let decodeNote = 'PCM decoded';
+      try {
+        const ctx = ensureAudioContext();
+        // decodeAudioData detaches/consumes buffer in some browsers, so pass a fresh copy
+        decoded = await ctx.decodeAudioData(rawBuffer.slice(0));
+      } catch (err) {
+        if (!includeRawBytes) {
+          throw new Error('Audio decode failed and raw MP3 byte fallback is disabled.');
+        }
+        decodeNote = 'Raw MP3 bytes fallback';
+      }
+
+      const chunks = [];
+      // Domain separator
+      chunks.push(new TextEncoder().encode('SapphireLock-AudioDigest-v1|'));
+
+      let duration = 0;
+      let sampleRate = 0;
+      let channels = 0;
+      let pcmPreview = new Float32Array(0);
+
+      if (decoded) {
+        duration = decoded.duration || 0;
+        sampleRate = decoded.sampleRate || 0;
+        channels = decoded.numberOfChannels || 1;
+
+        const ch0 = decoded.getChannelData(0);
+        const ch1 = channels > 1 ? decoded.getChannelData(1) : ch0;
+
+        // Quantize up to 262,144 stereo/mono frames into 16-bit PCM + compute 32-band energy
+        const maxFrames = Math.min(ch0.length, 262144);
+        const stride = Math.max(1, Math.floor(ch0.length / maxFrames));
+        const usedFrames = Math.floor(ch0.length / stride);
+
+        const pcmBuf = new ArrayBuffer(usedFrames * 4);
+        const pcmView = new DataView(pcmBuf);
+        const bands = 32;
+        const bandEnergy = new Float64Array(bands);
+        const bandWin = Math.max(1, Math.floor(usedFrames / bands));
+
+        // Waveform preview (up to 400 buckets)
+        const previewLen = Math.min(400, usedFrames);
+        const previewStride = Math.max(1, Math.floor(usedFrames / previewLen));
+        pcmPreview = new Float32Array(previewLen);
+
+        for (let i = 0; i < usedFrames; i++) {
+          const s0 = Math.max(-1, Math.min(1, ch0[i * stride] || 0));
+          const s1 = Math.max(-1, Math.min(1, ch1[i * stride] || 0));
+          pcmView.setInt16(i * 4, Math.round(s0 * 32767), true);
+          pcmView.setInt16(i * 4 + 2, Math.round(s1 * 32767), true);
+
+          const bIdx = Math.min(bands - 1, Math.floor(i / bandWin));
+          bandEnergy[bIdx] += s0 * s0 + s1 * s1;
+        }
+
+        for (let p = 0; p < previewLen; p++) {
+          let maxAbs = 0;
+          const start = p * previewStride;
+          const end = Math.min(usedFrames, start + previewStride);
+          for (let k = start; k < end; k++) {
+            const v = Math.abs(ch0[k * stride] || 0);
+            if (v > maxAbs) maxAbs = v;
+          }
+          pcmPreview[p] = maxAbs;
+        }
+
+        const metaBuf = new ArrayBuffer(12 + bands * 8);
+        const metaView = new DataView(metaBuf);
+        metaView.setUint32(0, sampleRate, true);
+        metaView.setUint32(4, channels, true);
+        metaView.setFloat32(8, duration, true);
+        for (let b = 0; b < bands; b++) {
+          metaView.setFloat64(12 + b * 8, bandEnergy[b], true);
+        }
+
+        chunks.push(new Uint8Array(metaBuf));
+        chunks.push(new Uint8Array(pcmBuf));
+      }
+
+      if (includeRawBytes) {
+        chunks.push(new TextEncoder().encode('|RAW|'));
+        chunks.push(rawHash);
+        // Also mix in file length & sample of raw bytes so modified files differ cleanly
+        const lenBuf = new ArrayBuffer(8);
+        new DataView(lenBuf).setFloat64(0, file.size, true);
+        chunks.push(new Uint8Array(lenBuf));
+      }
+
+      // Concatenate all feature chunks
+      let totalLen = 0;
+      for (const c of chunks) totalLen += c.length;
+      const combined = new Uint8Array(totalLen);
+      let offset = 0;
+      for (const c of chunks) {
+        combined.set(c, offset);
+        offset += c.length;
+      }
+
+      const finalDigestBuf = await crypto.subtle.digest('SHA-256', combined);
+      const digestBytes = new Uint8Array(finalDigestBuf);
+      const digestHex = bytesToHex(digestBytes);
+      const tagHex = digestHex.slice(0, 12);
+
+      return {
+        name: file.name,
+        size: file.size,
+        duration,
+        sampleRate,
+        channels,
+        pcmPreview,
+        digestBytes,
+        digestHex,
+        tagHex,
+        decodeNote,
+      };
+    }
+
+    // =========================================================================
+    // PBKDF2 + AES-256-GCM Encryption & Decryption
+    // =========================================================================
+    async function deriveAesKey(audioDigestBytes, extraPassphrase, saltBytes) {
+      const enc = new TextEncoder();
+      const extraBytes = enc.encode(extraPassphrase || '');
+
+      // Combine 32-byte audio digest + separator + optional extra passphrase
+      const ikm = new Uint8Array(audioDigestBytes.length + 1 + extraBytes.length);
+      ikm.set(audioDigestBytes, 0);
+      ikm[audioDigestBytes.length] = 0x00;
+      ikm.set(extraBytes, audioDigestBytes.length + 1);
+
+      const baseKey = await crypto.subtle.importKey(
+        'raw',
+        ikm,
+        { name: 'PBKDF2' },
+        false,
+        ['deriveKey']
+      );
+
+      return await crypto.subtle.deriveKey(
+        {
+          name: 'PBKDF2',
+          salt: saltBytes,
+          iterations: PBKDF2_ITERATIONS,
+          hash: 'SHA-256',
+        },
+        baseKey,
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['encrypt', 'decrypt']
+      );
+    }
+
+    async function handleEncrypt() {
+      try {
+        if (!state.loadedAudio || !state.loadedAudio.digestBytes) {
+          setStatus('Please select or drop an MP3 / audio file first.', 'warn');
+          return;
+        }
+        const plaintext = document.getElementById('plaintextInput').value;
+        if (!plaintext || plaintext.length === 0) {
+          setStatus('Enter some plaintext to encrypt.', 'warn');
+          return;
+        }
+
+        const pepper = document.getElementById('pepperEncrypt').value;
+        const salt = crypto.getRandomValues(new Uint8Array(SALT_BYTES));
+        const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES));
+        const aesKey = await deriveAesKey(state.loadedAudio.digestBytes, pepper, salt);
+
+        const plainBytes = new TextEncoder().encode(plaintext);
+        const cipherBuffer = await crypto.subtle.encrypt(
+          { name: 'AES-GCM', iv },
+          aesKey,
+          plainBytes
+        );
+
+        const envelope = {
+          v: 'SL1',
+          alg: 'AES-256-GCM',
+          kdf: 'PBKDF2-SHA256',
+          iter: PBKDF2_ITERATIONS,
+          audioTag: state.loadedAudio.tagHex,
+          salt: bytesToBase64(salt),
+          iv: bytesToBase64(iv),
+          ct: bytesToBase64(new Uint8Array(cipherBuffer)),
+        };
+
+        const serialized = JSON.stringify(envelope, null, 2);
+        state.lastEnvelopeObj = envelope;
+        state.lastEnvelopeStr = serialized;
+
+        document.getElementById('envelopeOutput').value = serialized;
+        document.getElementById('btnCopyEnvelope').disabled = false;
+        document.getElementById('btnDownloadEnvelope').disabled = false;
+
+        setStatus(
+          `Encrypted ${plainBytes.length} bytes using "${state.loadedAudio.name}" (Audio Tag: ${state.loadedAudio.tagHex}).`,
+          'ok'
+        );
+      } catch (err) {
+        setStatus(`Encryption failed: ${err && err.message ? err.message : String(err)}`, 'err');
+      }
+    }
+
+    async function handleDecrypt() {
+      hideTagCheck();
+      document.getElementById('decryptedOutput').value = '';
+
+      try {
+        if (!state.loadedAudio || !state.loadedAudio.digestBytes) {
+          setStatus('Please load the MP3 / audio password file before decrypting.', 'warn');
+          return;
+        }
+
+        const rawEnvText = document.getElementById('envelopeInput').value.trim();
+        if (!rawEnvText) {
+          setStatus('Paste a SapphireLock SL1 envelope or load a .slock file first.', 'warn');
+          return;
+        }
+
+        let env;
+        try {
+          env = JSON.parse(rawEnvText);
+        } catch (_) {
+          setStatus('Invalid envelope format: expected valid SL1 JSON.', 'err');
+          return;
+        }
+
+        if (!env || env.v !== 'SL1' || !env.salt || !env.iv || !env.ct) {
+          setStatus('Unsupported or malformed SapphireLock envelope (missing SL1 fields).', 'err');
+          return;
+        }
+
+        if (env.audioTag && env.audioTag !== state.loadedAudio.tagHex) {
+          setTagCheck(
+            `Audio Tag Mismatch: Envelope expects "${env.audioTag}", but loaded MP3 has "${state.loadedAudio.tagHex}". Decryption will likely fail unless the exact MP3 & raw-byte setting match.`,
+            'warn'
+          );
+        } else if (env.audioTag) {
+          setTagCheck(`Audio Tag Matched: ${env.audioTag}`, 'ok');
+        }
+
+        const salt = base64ToBytes(env.salt);
+        const iv = base64ToBytes(env.iv);
+        const ct = base64ToBytes(env.ct);
+        const iter = Number.isInteger(env.iter) && env.iter > 0 ? env.iter : PBKDF2_ITERATIONS;
+
+        const pepper = document.getElementById('pepperDecrypt').value;
+        const enc = new TextEncoder();
+        const extraBytes = enc.encode(pepper || '');
+
+        const ikm = new Uint8Array(state.loadedAudio.digestBytes.length + 1 + extraBytes.length);
+        ikm.set(state.loadedAudio.digestBytes, 0);
+        ikm[state.loadedAudio.digestBytes.length] = 0x00;
+        ikm.set(extraBytes, state.loadedAudio.digestBytes.length + 1);
+
+        const baseKey = await crypto.subtle.importKey('raw', ikm, { name: 'PBKDF2' }, false, ['deriveKey']);
+        const aesKey = await crypto.subtle.deriveKey(
+          { name: 'PBKDF2', salt, iterations: iter, hash: 'SHA-256' },
+          baseKey,
+          { name: 'AES-GCM', length: 256 },
+          false,
+          ['decrypt']
+        );
+
+        const plainBuf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, aesKey, ct);
+        const plainText = new TextDecoder().decode(plainBuf);
+        document.getElementById('decryptedOutput').value = plainText;
+        setStatus(`Decrypted and authenticated plaintext using "${state.loadedAudio.name}".`, 'ok');
+      } catch (err) {
+        setStatus(
+          'Decryption failed (AES-GCM authentication error): wrong MP3 file, wrong passphrase, or tampered ciphertext.',
+          'err'
+        );
+      }
+    }
+
+    // =========================================================================
+    // Telemetry & Waveform Rendering
+    // =========================================================================
+    function drawWaveform(previewArr) {
+      const canvas = document.getElementById('waveCanvas');
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.max(120, Math.floor(rect.width * dpr));
+      const h = Math.max(64, Math.floor(rect.height * dpr));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, w, h);
+
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+      ctx.lineWidth = 1 * dpr;
+      ctx.beginPath();
+      ctx.moveTo(0, h / 2);
+      ctx.lineTo(w, h / 2);
+      ctx.stroke();
+
+      if (!previewArr || previewArr.length === 0) {
+        ctx.fillStyle = '#64748b';
+        ctx.font = `${11 * dpr}px ui-monospace, monospace`;
+        ctx.fillText('No decoded waveform preview', 10 * dpr, h / 2 + 4 * dpr);
+        return;
+      }
+
+      const grad = ctx.createLinearGradient(0, 0, w, 0);
+      grad.addColorStop(0, '#38bdf8');
+      grad.addColorStop(1, '#c084fc');
+
+      const barCount = previewArr.length;
+      const barW = w / barCount;
+      for (let i = 0; i < barCount; i++) {
+        const amp = Math.min(1, previewArr[i]);
+        const bh = Math.max(2 * dpr, amp * (h * 0.82));
+        const x = i * barW;
+        const y = (h - bh) / 2;
+        ctx.fillStyle = grad;
+        ctx.fillRect(x, y, Math.max(1 * dpr, barW - 0.6 * dpr), bh);
+      }
+    }
+
+    function updateTelemetryUI(info) {
+      document.getElementById('metaName').textContent = info.name;
+      document.getElementById('metaName').title = info.name;
+      document.getElementById('metaSize').textContent = formatBytes(info.size);
+      document.getElementById('metaDuration').textContent =
+        info.duration > 0 ? `${info.duration.toFixed(2)} s` : 'Raw only';
+      document.getElementById('metaRateCh').textContent =
+        info.sampleRate > 0 ? `${info.sampleRate} Hz · ${info.channels}ch` : info.decodeNote;
+      document.getElementById('fingerprintTagBadge').textContent = `Tag: ${info.tagHex}`;
+      document.getElementById('metaFingerprint').textContent = info.digestHex;
+      drawWaveform(info.pcmPreview);
+    }
+
+    async function loadAudioFile(file) {
+      if (!file) return;
+      const includeRaw = state.mode === 'encrypt'
+        ? document.getElementById('includeRawBytesEncrypt').checked
+        : document.getElementById('includeRawBytesDecrypt').checked;
+
+      setStatus(`Analyzing "${file.name}" and deriving SHA-256 audio key material...`, 'info');
+      const info = await deriveAudioDigestFromFile(file, includeRaw);
+      state.loadedAudio = info;
+      updateTelemetryUI(info);
+      setStatus(`Loaded "${info.name}" (${info.decodeNote}) · Audio Tag: ${info.tagHex}.`, 'ok');
+    }
+
+    // =========================================================================
+    // Mode Switch & Event Listeners
+    // =========================================================================
+    function switchMode(newMode) {
+      state.mode = newMode;
+      const isEnc = newMode === 'encrypt';
+
+      document.getElementById('tabEncrypt').className = 'tab-btn' + (isEnc ? ' active-encrypt' : '');
+      document.getElementById('tabDecrypt').className = 'tab-btn' + (!isEnc ? ' active-decrypt' : '');
+      document.getElementById('tabEncrypt').setAttribute('aria-selected', String(isEnc));
+      document.getElementById('tabDecrypt').setAttribute('aria-selected', String(!isEnc));
+
+      document.getElementById('panelEncrypt').classList.toggle('hidden', !isEnc);
+      document.getElementById('panelDecrypt').classList.toggle('hidden', isEnc);
+      hideTagCheck();
+    }
+
+    function setupDropzone(zoneId, inputId) {
+      const zone = document.getElementById(zoneId);
+      const input = document.getElementById(inputId);
+
+      zone.addEventListener('click', () => input.click());
+      zone.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          input.click();
+        }
+      });
+
+      input.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        e.target.value = '';
+        if (file) {
+          try {
+            await loadAudioFile(file);
+          } catch (err) {
+            setStatus(`Audio load error: ${err && err.message ? err.message : String(err)}`, 'err');
+          }
+        }
+      });
+
+      ['dragenter', 'dragover'].forEach((evName) => {
+        zone.addEventListener(evName, (e) => {
+          e.preventDefault();
+          zone.classList.add('dragover');
+        });
+      });
+
+      ['dragleave', 'drop'].forEach((evName) => {
+        zone.addEventListener(evName, (e) => {
+          e.preventDefault();
+          zone.classList.remove('dragover');
+        });
+      });
+
+      zone.addEventListener('drop', async (e) => {
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file) {
+          try {
+            await loadAudioFile(file);
+          } catch (err) {
+            setStatus(`Audio load error: ${err && err.message ? err.message : String(err)}`, 'err');
+          }
+        }
+      });
+    }
+
+    function bindEvents() {
+      document.getElementById('tabEncrypt').addEventListener('click', () => switchMode('encrypt'));
+      document.getElementById('tabDecrypt').addEventListener('click', () => switchMode('decrypt'));
+
+      setupDropzone('dropzoneEncrypt', 'fileEncrypt');
+      setupDropzone('dropzoneDecrypt', 'fileDecrypt');
+
+      document.getElementById('btnEncrypt').addEventListener('click', handleEncrypt);
+      document.getElementById('btnDecrypt').addEventListener('click', handleDecrypt);
+
+      document.getElementById('btnCopyEnvelope').addEventListener('click', () => {
+        const txt = document.getElementById('envelopeOutput').value;
+        if (!txt) return;
+        copyToClipboardFallback(txt, (ok) => {
+          setStatus(ok ? 'Copied SapphireLock envelope to clipboard.' : 'Clipboard copy unavailable in this frame.', ok ? 'ok' : 'warn');
+        });
+      });
+
+      document.getElementById('btnDownloadEnvelope').addEventListener('click', () => {
+        if (!state.lastEnvelopeStr) return;
+        const blob = new Blob([state.lastEnvelopeStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        const baseName = (state.loadedAudio && state.loadedAudio.name ? state.loadedAudio.name : 'sapphirelock')
+          .replace(/\.[^.]+$/, '');
+        a.download = `${baseName}.slock`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1200);
+        setStatus(`Downloaded ${a.download}.`, 'ok');
+      });
+
+      const envFileInput = document.getElementById('envelopeFileInput');
+      document.getElementById('btnLoadEnvelopeFile').addEventListener('click', () => envFileInput.click());
+      envFileInput.addEventListener('change', async (e) => {
+        const f = e.target.files && e.target.files[0];
+        e.target.value = '';
+        if (!f) return;
+        try {
+          const text = await f.text();
+          document.getElementById('envelopeInput').value = text;
+          setStatus(`Loaded envelope file "${f.name}".`, 'ok');
+        } catch (err) {
+          setStatus(`Could not read envelope file: ${err && err.message ? err.message : String(err)}`, 'err');
+        }
+      });
+
+      document.getElementById('btnClearDecrypt').addEventListener('click', () => {
+        document.getElementById('envelopeInput').value = '';
+        document.getElementById('decryptedOutput').value = '';
+        document.getElementById('pepperDecrypt').value = '';
+        hideTagCheck();
+        setStatus('Cleared decryption inputs.', 'info');
+      });
+
+      window.addEventListener('resize', () => {
+        drawWaveform(state.loadedAudio ? state.loadedAudio.pcmPreview : null);
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      if (!window.crypto || !window.crypto.subtle) {
+        setStatus('Web Crypto subtle API is unavailable. Open via HTTPS or localhost.', 'err');
+      }
+      bindEvents();
+      drawWaveform(null);
+    });
+  </script>
+</body>
+</html>

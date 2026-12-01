@@ -1,0 +1,1688 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>sapphiresurge — Wave-Interference PRNG & Audio Randomness Lab</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            slatebg: '#060c16',
+            panel: '#0b1526',
+            panelalt: '#0f1e36',
+            sapphire: '#38bdf8',
+            sapphiredeep: '#0284c7',
+            surge: '#2dd4bf',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Custom scrollbar & subtle oceanic styling */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #060c16;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e3a5f;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #0284c7;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+    }
+
+    .glass-card {
+      background: linear-gradient(180deg, rgba(13, 26, 48, 0.88) 0%, rgba(8, 16, 30, 0.94) 100%);
+      border: 1px solid rgba(56, 189, 248, 0.16);
+      box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(125, 211, 252, 0.08);
+    }
+
+    .sapphire-glow {
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.22);
+    }
+  </style>
+</head>
+<body class="bg-slatebg text-slate-100 font-sans antialiased min-h-screen overflow-x-hidden selection:bg-sky-500/30 selection:text-sky-200">
+  <!-- Top Ambient Ocean Gradient Bar -->
+  <div class="fixed inset-x-0 top-0 h-72 bg-gradient-to-b from-sky-950/45 via-cyan-950/15 to-transparent pointer-events-none -z-10"></div>
+
+  <!-- Toast / Status Banner (replaces alert/confirm) -->
+  <div id="statusToast" class="fixed bottom-4 right-4 z-50 max-w-sm hidden transition-all duration-300">
+    <div id="statusToastInner" class="rounded-xl border border-sky-400/30 bg-slate-900/95 px-4 py-3 text-xs sm:text-sm text-sky-100 shadow-2xl backdrop-blur-md flex items-start gap-2.5">
+      <span id="statusToastIcon" class="mt-0.5 text-sky-400 font-mono">●</span>
+      <span id="statusToastText" class="leading-relaxed">Ready.</span>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="border-b border-sky-500/15 bg-slatebg/85 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div class="flex items-center gap-3.5">
+        <!-- Inline SVG Sapphire Surge Wave Emblem -->
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-sky-400/20 via-cyan-500/20 to-indigo-600/25 border border-sky-400/35 flex items-center justify-center sapphire-glow shrink-0">
+          <svg class="w-6 h-6 text-sky-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 12c2.2-3.5 4.4-3.5 6.6 0s4.4 3.5 6.6 0 4.4-3.5 6.8 0" />
+            <path d="M2 17c2.2-3 4.4-3 6.6 0s4.4 3 6.6 0 4.4-3 6.8 0" opacity="0.65" />
+            <path d="M4 7c2.5-2.5 5-2.5 7.5 0s5 2.5 8.5 0" class="text-teal-300" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">sapphiresurge</h1>
+            <span class="px-2.5 py-0.5 text-[11px] font-mono font-medium rounded-full bg-sky-500/15 text-sky-300 border border-sky-400/25">
+              Wave-Interference PRNG
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-400">
+            Nonlinear ocean-wave superposition PRNG derived from decoded MP3 PCM audio with live randomness &amp; PRNG benchmarks
+          </p>
+        </div>
+      </div>
+
+      <!-- Quick Action Controls -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnSynthesizeWaves" type="button" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 border border-sky-400/30 transition cursor-pointer">
+          Synthesize Crash Waves
+        </button>
+        <button id="btnRecomputeAll" type="button" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-400 hover:to-cyan-400 text-slate-950 shadow-lg shadow-sky-500/20 transition cursor-pointer">
+          Run Diagnostics &amp; Benchmarks
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Section 1: Audio Ingestion, Playback & Dual Wave Stream Extraction -->
+    <section class="glass-card rounded-2xl p-4 sm:p-6 space-y-5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 border-b border-slate-800 pb-4">
+        <div>
+          <h2 class="text-base sm:text-lg font-semibold text-white flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+            1. MP3 Audio Ingestion &amp; Dual Wave Extraction (Wave A × Wave B)
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+            Upload any MP3 file (including ocean wave recordings) or use the synthesized dual-swell crash generator. Audio is decoded via Web Audio API into phase-offset &amp; band-split interference streams.
+          </p>
+        </div>
+        <div id="audioSourceBadge" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900/90 border border-slate-700/80 text-xs font-mono text-slate-300 self-start lg:self-auto">
+          <span class="w-2 h-2 rounded-full bg-teal-400 animate-pulse"></span>
+          <span id="audioSourceLabel">Source: Synthesized Ocean Swells</span>
+        </div>
+      </div>
+
+      <!-- Dropzone + Audio Controls Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Drag & Drop / File Uploader -->
+        <div class="lg:col-span-5 flex flex-col justify-between gap-3">
+          <div id="dropZone" tabindex="0" role="button" aria-label="Upload MP3 audio file"
+            class="border-2 border-dashed border-sky-400/30 hover:border-sky-400/70 focus:border-sky-400 rounded-2xl p-5 bg-slate-950/60 hover:bg-sky-950/20 transition flex flex-col items-center justify-center text-center min-h-[164px] cursor-pointer">
+            <svg class="w-9 h-9 text-sky-400 mb-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+            <p class="text-sm font-medium text-white">Drop an <span class="text-sky-300 font-mono">.mp3</span> (or audio) file here</p>
+            <p class="text-xs text-slate-400 mt-1">or click to browse — automatically re-seeds SapphireSurge</p>
+            <input id="mp3FileInput" type="file" accept="audio/mpeg,audio/mp3,audio/*" class="hidden" />
+          </div>
+
+          <!-- Playback & Extraction Tuning Bar -->
+          <div class="bg-slate-950/70 border border-slate-800/90 rounded-xl p-3.5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <button id="btnPlayPause" type="button" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-400/30 transition cursor-pointer">
+                  ▶ Play Audio
+                </button>
+                <button id="btnStopAudio" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition cursor-pointer">
+                  ■ Stop
+                </button>
+              </div>
+              <span id="playbackTime" class="text-xs font-mono text-slate-400">00:00 / 00:00</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <div>
+                <div class="flex justify-between text-[11px] font-mono text-slate-400 mb-1">
+                  <span>Wave B Phase Lag</span>
+                  <span id="phaseLagVal" class="text-sky-300">137 ms</span>
+                </div>
+                <input id="phaseLagSlider" type="range" min="15" max="750" value="137" class="w-full accent-sky-400 cursor-pointer" />
+              </div>
+              <div>
+                <div class="flex justify-between text-[11px] font-mono text-slate-400 mb-1">
+                  <span>Wave A / B Split Ratio</span>
+                  <span id="splitRatioVal" class="text-teal-300">0.62</span>
+                </div>
+                <input id="splitRatioSlider" type="range" min="15" max="85" value="62" class="w-full accent-teal-400 cursor-pointer" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Audio Metadata & Derived Seed Fingerprint -->
+        <div class="lg:col-span-7 bg-slate-950/70 border border-slate-800/90 rounded-2xl p-4 flex flex-col justify-between gap-4">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
+              <div class="text-[11px] uppercase tracking-wider text-slate-400">Sample Rate</div>
+              <div id="metaSampleRate" class="text-sm sm:text-base font-mono font-semibold text-sky-300 mt-1">44,100 Hz</div>
+            </div>
+            <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
+              <div class="text-[11px] uppercase tracking-wider text-slate-400">Duration</div>
+              <div id="metaDuration" class="text-sm sm:text-base font-mono font-semibold text-white mt-1">6.00 s</div>
+            </div>
+            <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
+              <div class="text-[11px] uppercase tracking-wider text-slate-400">Channels</div>
+              <div id="metaChannels" class="text-sm sm:text-base font-mono font-semibold text-teal-300 mt-1">2 (Stereo)</div>
+            </div>
+            <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
+              <div class="text-[11px] uppercase tracking-wider text-slate-400">PCM Frames</div>
+              <div id="metaFrames" class="text-sm sm:text-base font-mono font-semibold text-indigo-300 mt-1">264,600</div>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-slate-300">Derived SapphireSurge Seed Fingerprint (128-bit Wave Hash)</span>
+              <button id="btnCopySeed" type="button" class="text-xs font-mono text-sky-400 hover:text-sky-300 cursor-pointer">Copy Seed</button>
+            </div>
+            <div id="seedFingerprint" class="font-mono text-xs sm:text-sm bg-slate-900 border border-sky-500/20 rounded-xl px-3.5 py-2.5 text-sky-200 break-all select-all">
+              0x7f9a4c2e8b105d31:0x4e19c8a72f6b0d53:0x9c32a17f6e4b8019:0x2d84f10c5a73e9b6
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div class="rounded-xl bg-sky-950/25 border border-sky-500/20 p-3">
+              <div class="font-mono font-semibold text-sky-300">Wave A (Incoming Swell / Low-Mid Band)</div>
+              <p id="waveADesc" class="text-slate-400 mt-1">Primary surge stream extracted with resonant swell envelope &amp; zero-crossing cadence.</p>
+            </div>
+            <div class="rounded-xl bg-teal-950/25 border border-teal-500/20 p-3">
+              <div class="font-mono font-semibold text-teal-300">Wave B (Counter-Wave / Phase-Shifted Reflect)</div>
+              <p id="waveBDesc" class="text-slate-400 mt-1">Counter-propagating wave offset in time &amp; high-frequency foam shimmer for collision mixing.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Waveform & Wave A vs Wave B Interference Canvas -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-slate-950/80 border border-slate-800/90 rounded-2xl p-3.5">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-mono font-semibold text-sky-300">PCM Waveform &amp; Spectral Energy</span>
+            <span class="text-[11px] font-mono text-slate-500">Time-Domain Amplitude</span>
+          </div>
+          <canvas id="waveformCanvas" class="h-40 rounded-xl bg-slate-950"></canvas>
+        </div>
+
+        <div class="bg-slate-950/80 border border-slate-800/90 rounded-2xl p-3.5">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-mono font-semibold text-teal-300">Wave A × Wave B Collision Superposition</span>
+            <span class="text-[11px] font-mono text-slate-500">Constructive / Destructive Surge</span>
+          </div>
+          <canvas id="interferenceCanvas" class="h-40 rounded-xl bg-slate-950"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: SapphireSurge PRNG Algorithm & Live Stream Generator -->
+    <section class="glass-card rounded-2xl p-4 sm:p-6 space-y-5">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 border-b border-slate-800 pb-4">
+        <div>
+          <h2 class="text-base sm:text-lg font-semibold text-white flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-teal-400"></span>
+            2. SapphireSurge Wave-Superposition PRNG Algorithm
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+            Combines two colliding ocean wave streams via nonlinear phase coupling, cross-modulation, and rot-xor avalanche steps.
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btnGenerateBatch" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-teal-500/20 hover:bg-teal-500/30 text-teal-200 border border-teal-400/30 transition cursor-pointer">
+            Sample 16 Uint32s
+          </button>
+          <button id="btnResetState" type="button" class="px-3 py-2 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition cursor-pointer">
+            Reset Seed State
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Mathematical & Algorithmic Explanation -->
+        <div class="lg:col-span-7 bg-slate-950/75 border border-slate-800/90 rounded-2xl p-4 space-y-3 text-xs sm:text-sm text-slate-300">
+          <div class="font-semibold text-sky-300">How SapphireSurge Mimics Crashing Waves</div>
+          <ol class="list-decimal list-inside space-y-2 text-slate-300 leading-relaxed">
+            <li>
+              <strong class="text-white">Dual Wave Extraction:</strong> From decoded MP3 PCM samples, <span class="font-mono text-sky-300">Wave A</span> captures the primary swell/low-mid surge while <span class="font-mono text-teal-300">Wave B</span> extracts a time-lagged and high-frequency cross-channel wave train.
+            </li>
+            <li>
+              <strong class="text-white">Nonlinear Wave Superposition:</strong> At each step <span class="font-mono text-sky-300">t</span>, two colliding samples <span class="font-mono">a = waveA[idxA]</span> and <span class="font-mono">b = waveB[idxB]</span> interact through quadratic cross-coupling <span class="font-mono text-teal-300">ψ = a + b + κ·(a·b)</span>, mimicking steepening crests and chaotic spray when opposing swells collide.
+            </li>
+            <li>
+              <strong class="text-white">Phase Modulation &amp; 64/32-bit Mixing:</strong> The collision energy <span class="font-mono">ψ</span> modulates a running phase accumulator and mixes into a 4-word (<span class="font-mono">s0, s1, s2, s3</span>) 32-bit internal state using golden-ratio constants (<span class="font-mono">0x9E3779B9</span>, <span class="font-mono">0x85EBCA6B</span>), bit rotations, and xorshift diffusion before emitting <span class="font-mono">nextUint32()</span> and <span class="font-mono">nextFloat()</span>.
+            </li>
+          </ol>
+        </div>
+
+        <!-- Live PRNG Output Preview & State -->
+        <div class="lg:col-span-5 bg-slate-950/75 border border-slate-800/90 rounded-2xl p-4 flex flex-col justify-between gap-3">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-mono font-semibold text-sky-300">Live SapphireSurge Output Stream</span>
+              <span id="prngStepCounter" class="text-xs font-mono text-slate-400">Steps: 0</span>
+            </div>
+            <div id="liveRandomOutputs" class="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-xs">
+              <!-- Populated via JS -->
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+            <span class="text-slate-400">nextFloat(): <span id="liveNextFloat" class="text-teal-300 font-semibold">0.00000000</span></span>
+            <span class="text-slate-400">Coupling κ: <span id="liveCoupling" class="text-sky-300 font-semibold">1.45</span></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Randomness Scoring & Diagnostics -->
+    <section class="glass-card rounded-2xl p-4 sm:p-6 space-y-5">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 border-b border-slate-800 pb-4">
+        <div>
+          <h2 class="text-base sm:text-lg font-semibold text-white flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-indigo-400"></span>
+            3. Randomness Scoring &amp; Statistical Diagnostics
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+            Evaluates single-bit flip Avalanche Effect (~50% ideal), Byte Shannon Entropy (8.000 bits/byte max), Chi-Square uniformity, Bit Balance, and Lag-1 Autocorrelation.
+          </p>
+        </div>
+        <div class="flex items-center gap-2 text-xs font-mono">
+          <label for="sampleSizeSelect" class="text-slate-400">Sample Bytes:</label>
+          <select id="sampleSizeSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-200 cursor-pointer">
+            <option value="16384">16 KB (16,384 B)</option>
+            <option value="65536" selected>64 KB (65,536 B)</option>
+            <option value="131072">128 KB (131,072 B)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- KPI Diagnostic Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+        <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-4">
+          <div class="text-xs text-slate-400">Avalanche Effect</div>
+          <div id="diagAvalanche" class="text-2xl font-mono font-bold text-sky-300 mt-1">--.-%</div>
+          <div id="diagAvalancheVerdict" class="text-[11px] font-mono text-slate-400 mt-1">Target: ~50.0%</div>
+        </div>
+
+        <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-4">
+          <div class="text-xs text-slate-400">Shannon Entropy</div>
+          <div id="diagEntropy" class="text-2xl font-mono font-bold text-teal-300 mt-1">-.----</div>
+          <div id="diagEntropyVerdict" class="text-[11px] font-mono text-slate-400 mt-1">Max: 8.0000 bits/B</div>
+        </div>
+
+        <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-4">
+          <div class="text-xs text-slate-400">Bit Balance (1s)</div>
+          <div id="diagBitBalance" class="text-2xl font-mono font-bold text-indigo-300 mt-1">--.-%</div>
+          <div id="diagBitVerdict" class="text-[11px] font-mono text-slate-400 mt-1">Ideal: 50.00%</div>
+        </div>
+
+        <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-4">
+          <div class="text-xs text-slate-400">Chi-Square (255 df)</div>
+          <div id="diagChiSquare" class="text-2xl font-mono font-bold text-cyan-300 mt-1">---.-</div>
+          <div id="diagChiVerdict" class="text-[11px] font-mono text-slate-400 mt-1">Ideal ~255 ± 22</div>
+        </div>
+
+        <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-4 sm:col-span-2 lg:col-span-1">
+          <div class="text-xs text-slate-400">Lag-1 Autocorr</div>
+          <div id="diagAutocorr" class="text-2xl font-mono font-bold text-emerald-300 mt-1">-.----</div>
+          <div id="diagAutocorrVerdict" class="text-[11px] font-mono text-slate-400 mt-1">Ideal: ~0.0000</div>
+        </div>
+      </div>
+
+      <!-- Byte Distribution Histogram + Avalanche Bit-Flip Matrix Canvas -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-slate-950/80 border border-slate-800/90 rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-mono font-semibold text-sky-300">256-Bin Byte Frequency Distribution</span>
+            <span class="text-[11px] font-mono text-slate-500">Uniformity Reference Line</span>
+          </div>
+          <canvas id="histogramCanvas" class="h-48 rounded-xl bg-slate-950"></canvas>
+        </div>
+
+        <div class="bg-slate-950/80 border border-slate-800/90 rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-mono font-semibold text-teal-300">Avalanche Bit-Flip Flip-Rate Across 32 Output Bits</span>
+            <span class="text-[11px] font-mono text-slate-500">50% Ideal Dashed Line</span>
+          </div>
+          <canvas id="avalancheCanvas" class="h-48 rounded-xl bg-slate-950"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 4: Benchmark Comparison Against Standard PRNGs -->
+    <section class="glass-card rounded-2xl p-4 sm:p-6 space-y-5">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 border-b border-slate-800 pb-4">
+        <div>
+          <h2 class="text-base sm:text-lg font-semibold text-white flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+            4. PRNG Benchmark Suite: SapphireSurge vs. Standard PRNGs
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+            Side-by-side comparison against <span class="font-mono text-slate-200">xorshift128+</span>, <span class="font-mono text-slate-200">Mulberry32</span>, <span class="font-mono text-slate-200">SplitMix64</span>, and <span class="font-mono text-slate-200">LCG (Park-Miller)</span>.
+          </p>
+        </div>
+        <button id="btnRunBench" type="button" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-gradient-to-r from-teal-400 to-sky-400 hover:from-teal-300 hover:to-sky-300 text-slate-950 transition cursor-pointer self-start md:self-auto">
+          Re-Run PRNG Benchmarks
+        </button>
+      </div>
+
+      <!-- Comparison Table -->
+      <div class="overflow-x-auto rounded-2xl border border-slate-800/90 bg-slate-950/75">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead>
+            <tr class="border-b border-slate-800 bg-slate-900/80 text-slate-300 font-mono text-xs">
+              <th class="py-3 px-4">PRNG Algorithm</th>
+              <th class="py-3 px-4">Entropy (bits/B)</th>
+              <th class="py-3 px-4">Avalanche (%)</th>
+              <th class="py-3 px-4">Chi-Square</th>
+              <th class="py-3 px-4">1s Bit %</th>
+              <th class="py-3 px-4">Throughput (M ops/s)</th>
+            </tr>
+          </thead>
+          <tbody id="benchmarkTableBody" class="divide-y divide-slate-800/70 font-mono text-xs sm:text-sm">
+            <!-- Populated via JS -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Benchmark Visual Charts -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-slate-950/80 border border-slate-800/90 rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-mono font-semibold text-sky-300">Avalanche Effect &amp; Entropy Quality Comparison</span>
+            <span class="text-[11px] font-mono text-slate-500">Higher Quality = Closer to 50% / 8.0</span>
+          </div>
+          <canvas id="benchQualityCanvas" class="h-52 rounded-xl bg-slate-950"></canvas>
+        </div>
+
+        <div class="bg-slate-950/80 border border-slate-800/90 rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-mono font-semibold text-teal-300">Generation Throughput (Million Outputs / Sec)</span>
+            <span class="text-[11px] font-mono text-slate-500">32-bit Draw Speed</span>
+          </div>
+          <canvas id="benchSpeedCanvas" class="h-52 rounded-xl bg-slate-950"></canvas>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 text-center text-xs text-slate-500">
+    sapphiresurge — Standalone client-side audio &amp; PRNG laboratory. All audio decoding, wave mixing, and statistical tests run locally in your browser.
+  </footer>
+
+  <script>
+    /**
+     * sapphiresurge — Complete Client-Side Implementation
+     * 1. Audio decoding (Web Audio API) + synthesized ocean crash wave fallback
+     * 2. Dual wave extraction ('Wave A' and 'Wave B') + nonlinear wave superposition PRNG
+     * 3. Statistical randomness diagnostics (Avalanche, Shannon Entropy, Chi-Square, Bit Balance, Lag-1 Autocorrelation)
+     * 4. Side-by-side benchmarks against xorshift128+, Mulberry32, SplitMix64, and LCG (Park-Miller)
+     */
+
+    // =========================================================================
+    // Application State
+    // =========================================================================
+    const state = {
+      audioCtx: null,
+      audioBuffer: null,
+      sourceNode: null,
+      isPlaying: false,
+      playStartTime: 0,
+      playOffset: 0,
+      rafPlaybackId: null,
+      sourceLabel: 'Synthesized Ocean Swells',
+      waveA: new Float32Array(0),
+      waveB: new Float32Array(0),
+      seedWords: [0x7f9a4c2e, 0x8b105d31, 0x4e19c8a7, 0x2f6b0d53],
+      prng: null,
+      phaseLagMs: 137,
+      splitRatio: 0.62,
+      couplingKappa: 1.45,
+      lastDiag: null,
+      lastBenchmarks: [],
+    };
+
+    // Toast notification helper (avoids alert/confirm)
+    let toastTimeout = null;
+    function showToast(message, tone = 'info') {
+      const toast = document.getElementById('statusToast');
+      const inner = document.getElementById('statusToastInner');
+      const icon = document.getElementById('statusToastIcon');
+      const text = document.getElementById('statusToastText');
+
+      text.textContent = message;
+      if (tone === 'error') {
+        inner.className = 'rounded-xl border border-rose-400/40 bg-slate-900/95 px-4 py-3 text-xs sm:text-sm text-rose-200 shadow-2xl backdrop-blur-md flex items-start gap-2.5';
+        icon.textContent = '⚠';
+        icon.className = 'mt-0.5 text-rose-400 font-mono';
+      } else if (tone === 'success') {
+        inner.className = 'rounded-xl border border-teal-400/40 bg-slate-900/95 px-4 py-3 text-xs sm:text-sm text-teal-100 shadow-2xl backdrop-blur-md flex items-start gap-2.5';
+        icon.textContent = '✓';
+        icon.className = 'mt-0.5 text-teal-400 font-mono';
+      } else {
+        inner.className = 'rounded-xl border border-sky-400/35 bg-slate-900/95 px-4 py-3 text-xs sm:text-sm text-sky-100 shadow-2xl backdrop-blur-md flex items-start gap-2.5';
+        icon.textContent = '●';
+        icon.className = 'mt-0.5 text-sky-400 font-mono';
+      }
+
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 3400);
+    }
+
+    function ensureAudioContext() {
+      if (!state.audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          state.audioCtx = new AudioContextClass();
+        }
+      }
+      if (state.audioCtx && state.audioCtx.state === 'suspended') {
+        state.audioCtx.resume().catch(() => {});
+      }
+      return state.audioCtx;
+    }
+
+    // =========================================================================
+    // 1. Synthesized Ocean Crash Waves & MP3 Audio Decoding
+    // =========================================================================
+    function createSynthesizedOceanBuffer(durationSec = 6.0, sampleRate = 44100) {
+      const ctx = ensureAudioContext();
+      const totalSamples = Math.floor(durationSec * sampleRate);
+      const buffer = ctx ? ctx.createBuffer(2, totalSamples, sampleRate) : {
+        sampleRate,
+        length: totalSamples,
+        duration: durationSec,
+        numberOfChannels: 2,
+        getChannelData: (ch) => ch === 0 ? left : right,
+      };
+
+      const left = buffer.getChannelData ? buffer.getChannelData(0) : new Float32Array(totalSamples);
+      const right = buffer.getChannelData ? buffer.getChannelData(1) : new Float32Array(totalSamples);
+
+      // Deterministic pseudo-noise helper for repeatable ocean swell synthesis
+      let s = 0x13579bdf;
+      const rand = () => {
+        s = (s + 0x6d2b79f5) | 0;
+        let t = Math.imul(s ^ (s >>> 15), 1 | s);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+
+      // Low-pass filtered noise state for foam & crash texture
+      let lpL = 0;
+      let lpR = 0;
+      let hpL = 0;
+      let hpR = 0;
+
+      for (let i = 0; i < totalSamples; i++) {
+        const t = i / sampleRate;
+
+        // Wave A: primary incoming ocean swell (~0.22 Hz with harmonic surge)
+        const swellA = Math.sin(2 * Math.PI * 0.22 * t + 0.4 * Math.sin(2 * Math.PI * 0.07 * t));
+        const crashEnvA = Math.pow(Math.max(0, Math.sin(2 * Math.PI * 0.22 * t - 0.5)), 3.2);
+
+        // Wave B: counter-propagating wave (~0.31 Hz with phase drift)
+        const swellB = Math.sin(2 * Math.PI * 0.31 * t + 1.35 + 0.55 * Math.cos(2 * Math.PI * 0.11 * t));
+        const crashEnvB = Math.pow(Math.max(0, Math.sin(2 * Math.PI * 0.31 * t + 0.8)), 2.8);
+
+        // Collision peak when both swells crest simultaneously
+        const collisionBoost = 0.45 + 1.15 * crashEnvA * crashEnvB;
+
+        const whiteL = rand() * 2 - 1;
+        const whiteR = rand() * 2 - 1;
+
+        lpL = lpL + 0.025 * (whiteL - lpL);
+        lpR = lpR + 0.025 * (whiteR - lpR);
+        hpL = whiteL - lpL;
+        hpR = whiteR - lpR;
+
+        // Combine deep swell, crash roar, and high-frequency spray
+        const sampleL = (swellA * 0.38 + swellB * 0.24 + lpL * 1.6 * collisionBoost + hpL * 0.25 * collisionBoost);
+        const sampleR = (swellB * 0.38 + swellA * 0.24 + lpR * 1.6 * collisionBoost + hpR * 0.25 * collisionBoost);
+
+        left[i] = Math.max(-0.98, Math.min(0.98, sampleL * 0.65));
+        right[i] = Math.max(-0.98, Math.min(0.98, sampleR * 0.65));
+      }
+
+      return buffer;
+    }
+
+    async function decodeUploadedAudioFile(file) {
+      const ctx = ensureAudioContext();
+      if (!ctx) {
+        throw new Error('Web Audio API is not supported in this browser.');
+      }
+      const arrayBuffer = await file.arrayBuffer();
+      return await ctx.decodeAudioData(arrayBuffer);
+    }
+
+    // =========================================================================
+    // Dual Wave Extraction ('Wave A' and 'Wave B') & Seed Derivation
+    // =========================================================================
+    function extractDualWavesAndSeed(audioBuffer, phaseLagMs, splitRatio) {
+      const sampleRate = audioBuffer.sampleRate || 44100;
+      const numChannels = audioBuffer.numberOfChannels || 1;
+      const ch0 = audioBuffer.getChannelData(0);
+      const ch1 = numChannels > 1 ? audioBuffer.getChannelData(1) : ch0;
+
+      // Downsample / cap working buffer to ~262,144 samples for fast real-time browser analysis
+      const maxWorkingSamples = 262144;
+      const stride = Math.max(1, Math.floor(ch0.length / maxWorkingSamples));
+      const len = Math.floor(ch0.length / stride);
+
+      const waveA = new Float32Array(len);
+      const waveB = new Float32Array(len);
+
+      const effectiveSampleRate = sampleRate / stride;
+      const lagSamples = Math.max(1, Math.min(len - 1, Math.round((phaseLagMs / 1000) * effectiveSampleRate)));
+
+      // Extract Wave A (low-mid swell emphasis from ch0) and Wave B (time-lagged & high-freq/ch1 counter-wave)
+      let prevA = 0;
+      let prevB = 0;
+      const alphaLow = Math.min(0.65, Math.max(0.05, splitRatio * 0.45));
+
+      for (let i = 0; i < len; i++) {
+        const idxA = i * stride;
+        const idxB = ((i + lagSamples) % len) * stride;
+
+        const rawA = ch0[idxA] || 0;
+        const rawB = ch1[idxB] || 0;
+
+        // Wave A: smooth swell + subtle harmonic accent
+        prevA = prevA + alphaLow * (rawA - prevA);
+        const detailA = rawA - prevA;
+        waveA[i] = Math.max(-1, Math.min(1, prevA * 0.75 + detailA * (1 - splitRatio) * 0.8));
+
+        // Wave B: counter-wave with time offset + differential shimmer
+        const prevSampleB = i > 0 ? (ch1[((i - 1 + lagSamples) % len) * stride] || 0) : rawB;
+        prevB = prevB + (1 - alphaLow * 0.7) * (rawB - prevB);
+        const diffB = rawB - prevSampleB;
+        waveB[i] = Math.max(-1, Math.min(1, rawB * 0.55 + diffB * splitRatio * 1.15));
+      }
+
+      // Derive a 128-bit (4 x uint32) seed from Wave A & Wave B features using FNV-1a + Murmur3-style mixing
+      let h0 = 0x811c9dc5 ^ Math.floor(sampleRate);
+      let h1 = 0x9e3779b9 ^ Math.floor(audioBuffer.duration * 1000);
+      let h2 = 0x85ebca6b ^ Math.round(phaseLagMs * 100);
+      let h3 = 0xc2b2ae35 ^ Math.round(splitRatio * 10000);
+
+      const mixWord = (h, val) => {
+        h ^= val >>> 0;
+        h = Math.imul(h, 0x01000193);
+        h ^= h >>> 13;
+        h = Math.imul(h, 0x85ebca6b);
+        h ^= h >>> 16;
+        return h >>> 0;
+      };
+
+      const stepSample = Math.max(1, Math.floor(len / 8192));
+      for (let i = 0; i < len; i += stepSample) {
+        const aBits = Math.round((waveA[i] + 1) * 0x7fffffff) >>> 0;
+        const bBits = Math.round((waveB[i] + 1) * 0x7fffffff) >>> 0;
+        const crossBits = ((aBits ^ Math.imul(bBits, 0x9e3779b1)) + i) >>> 0;
+
+        h0 = mixWord(h0, aBits ^ (i & 0xff));
+        h1 = mixWord(h1, bBits ^ ((i >>> 8) & 0xffff));
+        h2 = mixWord(h2, crossBits);
+        h3 = mixWord(h3, (aBits >>> 16) | (bBits << 16));
+      }
+
+      // Ensure non-zero words
+      const seedWords = [
+        (h0 || 0xa5a5a5a5) >>> 0,
+        (h1 || 0x5a5a5a5a) >>> 0,
+        (h2 || 0x3c3c3c3c) >>> 0,
+        (h3 || 0xc3c3c3c3) >>> 0,
+      ];
+
+      return { waveA, waveB, seedWords };
+    }
+
+    // =========================================================================
+    // 2. SapphireSurge Wave-Superposition PRNG Class
+    // =========================================================================
+    class SapphireSurgePRNG {
+      constructor(seedWords, waveA, waveB, couplingKappa = 1.45) {
+        this.waveA = waveA && waveA.length > 0 ? waveA : new Float32Array([0.25, -0.4, 0.7]);
+        this.waveB = waveB && waveB.length > 0 ? waveB : new Float32Array([-0.3, 0.55, -0.65]);
+        this.kappa = couplingKappa;
+        this.steps = 0;
+        this.reseed(seedWords);
+      }
+
+      reseed(seedWords) {
+        this.s0 = (seedWords[0] || 0x12345678) >>> 0;
+        this.s1 = (seedWords[1] || 0x9abcdef0) >>> 0;
+        this.s2 = (seedWords[2] || 0x0fedcba9) >>> 0;
+        this.s3 = (seedWords[3] || 0x87654321) >>> 0;
+        this.phase = 0;
+        this.idxA = (this.s0 % this.waveA.length) >>> 0;
+        this.idxB = (this.s1 % this.waveB.length) >>> 0;
+        this.steps = 0;
+      }
+
+      static rotl32(x, r) {
+        return ((x << r) | (x >>> (32 - r))) >>> 0;
+      }
+
+      nextUint32() {
+        this.steps++;
+
+        // Sample colliding waves A and B
+        const a = this.waveA[this.idxA];
+        const b = this.waveB[this.idxB];
+
+        // Nonlinear wave collision (superposition + cross-term + steepening)
+        const psi = a + b + this.kappa * (a * b);
+        const normPsi = Math.tanh(psi * 1.35); // Bounded in (-1, 1)
+
+        // Convert wave collision energy into 32-bit unsigned perturbation
+        const waveWordA = Math.imul(Math.round((a + 1.0) * 0x3fffffff) >>> 0, 0x9e3779b9) >>> 0;
+        const waveWordB = Math.imul(Math.round((b + 1.0) * 0x3fffffff) >>> 0, 0x85ebca6b) >>> 0;
+        const psiWord = Math.imul(Math.round((normPsi + 1.0) * 0x7fffffff) >>> 0, 0xc2b2ae35) >>> 0;
+
+        // Advance wave indices dynamically based on state & collision energy
+        const strideA = 1 + ((this.s0 ^ (psiWord >>> 16)) & 31);
+        const strideB = 1 + ((this.s2 ^ (waveWordB >>> 16)) & 31);
+        this.idxA = (this.idxA + strideA) % this.waveA.length;
+        this.idxB = (this.idxB + strideB) % this.waveB.length;
+
+        // Update 4-word state with wave-coupled nonlinear mixing
+        const t = (this.s1 << 9) >>> 0;
+        this.s2 = (this.s2 ^ this.s0) >>> 0;
+        this.s3 = (this.s3 ^ this.s1) >>> 0;
+        this.s1 = (this.s1 ^ this.s2) >>> 0;
+        this.s0 = (this.s0 ^ this.s3) >>> 0;
+
+        this.s2 = (this.s2 ^ t ^ psiWord) >>> 0;
+        this.s3 = (SapphireSurgePRNG.rotl32((this.s3 ^ waveWordA) >>> 0, 11) + waveWordB) >>> 0;
+        this.s0 = (SapphireSurgePRNG.rotl32(this.s0, 13) ^ (this.s1 + psiWord)) >>> 0;
+
+        // Final avalanche output mixer
+        let out = (this.s1 + Math.imul(this.s3, 5)) >>> 0;
+        out = SapphireSurgePRNG.rotl32(out, 7);
+        out = Math.imul(out ^ (out >>> 16), 0x85ebca6b) >>> 0;
+        out = (out ^ (out >>> 13) ^ psiWord) >>> 0;
+
+        return out >>> 0;
+      }
+
+      nextFloat() {
+        return this.nextUint32() / 4294967296;
+      }
+    }
+
+    // =========================================================================
+    // Standard PRNG Implementations for Benchmarking
+    // =========================================================================
+    function createXorshift128Plus(seed = 0x243f6a88) {
+      let s0 = seed >>> 0 || 0x12345678;
+      let s1 = (Math.imul(seed, 0x9e3779b9) ^ 0x85ebca6b) >>> 0 || 0x87654321;
+      let s2 = (Math.imul(s1, 0xc2b2ae35) ^ 0x27d4eb2f) >>> 0 || 0x13572468;
+      let s3 = (Math.imul(s2, 0x165667b1) ^ 0x9e3779b1) >>> 0 || 0x86427531;
+      return () => {
+        let t = s3;
+        const s = s0;
+        s3 = s2;
+        s2 = s1;
+        s1 = s;
+        t = (t ^ (t << 11)) >>> 0;
+        t = (t ^ (t >>> 8)) >>> 0;
+        s0 = (t ^ s ^ (s >>> 19)) >>> 0;
+        return s0 >>> 0;
+      };
+    }
+
+    function createMulberry32(seed = 0x12345678) {
+      let a = seed >>> 0;
+      return () => {
+        a = (a + 0x6d2b79f5) >>> 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) >>> 0;
+      };
+    }
+
+    function createSplitMix64(seed = 0x9e3779b9) {
+      // Emulated in 32-bit limbs for fast cross-browser JS execution
+      let lo = seed >>> 0;
+      let hi = (Math.imul(seed, 0x85ebca6b) ^ 0xc2b2ae35) >>> 0;
+      return () => {
+        lo = (lo + 0x7f4a7c15) >>> 0;
+        const carry = lo < 0x7f4a7c15 ? 1 : 0;
+        hi = (hi + 0x9e3779b9 + carry) >>> 0;
+
+        let zLo = lo;
+        let zHi = hi;
+
+        // z = (z ^ (z >>> 30)) * 0xbf58476d1ce4e5b9
+        zLo = (zLo ^ (zHi << 2)) >>> 0;
+        zHi = (zHi ^ (zHi >>> 30)) >>> 0;
+        zLo = Math.imul(zLo, 0x1ce4e5b9) >>> 0;
+        zHi = (Math.imul(zHi, 0x1ce4e5b9) + Math.imul(zLo >>> 16, 0xbf58)) >>> 0;
+
+        // z = (z ^ (z >>> 27)) * 0x94d049bb133111eb
+        zLo = (zLo ^ (zHi << 5)) >>> 0;
+        zHi = (zHi ^ (zHi >>> 27)) >>> 0;
+        zLo = Math.imul(zLo, 0x133111eb) >>> 0;
+        zHi = (Math.imul(zHi, 0x133111eb) ^ (zLo >>> 16)) >>> 0;
+
+        return ((zHi ^ (zHi >>> 16)) ^ (zLo >>> 16)) >>> 0;
+      };
+    }
+
+    function createLCGParkMiller(seed = 123456789) {
+      // Park-Miller / Lehmer LCG (modulus 2^31 - 1 = 2147483647, multiplier 48271)
+      let stateVal = (seed % 2147483646) >>> 0;
+      if (stateVal === 0) stateVal = 1;
+      return () => {
+        stateVal = Number((BigInt(stateVal) * 48271n) % 2147483647n);
+        return ((stateVal / 2147483647) * 0xffffffff) >>> 0;
+      };
+    }
+
+    // =========================================================================
+    // 3. Randomness Scoring & Statistical Diagnostics
+    // =========================================================================
+    function analyzeUint32Stream(nextUint32Fn, byteCount = 65536) {
+      const wordCount = Math.ceil(byteCount / 4);
+      const words = new Uint32Array(wordCount);
+      const bytes = new Uint8Array(wordCount * 4);
+      const bins = new Uint32Array(256);
+
+      let onesCount = 0;
+      for (let i = 0; i < wordCount; i++) {
+        const w = nextUint32Fn() >>> 0;
+        words[i] = w;
+
+        const b0 = w & 0xff;
+        const b1 = (w >>> 8) & 0xff;
+        const b2 = (w >>> 16) & 0xff;
+        const b3 = (w >>> 24) & 0xff;
+
+        bytes[i * 4] = b0;
+        bytes[i * 4 + 1] = b1;
+        bytes[i * 4 + 2] = b2;
+        bytes[i * 4 + 3] = b3;
+
+        bins[b0]++;
+        bins[b1]++;
+        bins[b2]++;
+        bins[b3]++;
+
+        // Hamming weight (population count)
+        let v = w;
+        v = v - ((v >>> 1) & 0x55555555);
+        v = (v & 0x33333333) + ((v >>> 2) & 0x33333333);
+        onesCount += (((v + (v >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24;
+      }
+
+      const totalBytes = bytes.length;
+      const totalBits = wordCount * 32;
+
+      // 1. Shannon Entropy (bits per byte, max 8.0)
+      let entropy = 0;
+      for (let b = 0; b < 256; b++) {
+        const count = bins[b];
+        if (count > 0) {
+          const p = count / totalBytes;
+          entropy -= p * Math.log2(p);
+        }
+      }
+
+      // 2. Chi-Square uniformity across 256 byte bins
+      const expected = totalBytes / 256;
+      let chiSquare = 0;
+      for (let b = 0; b < 256; b++) {
+        const diff = bins[b] - expected;
+        chiSquare += (diff * diff) / expected;
+      }
+
+      // 3. Bit balance (% of 1 bits)
+      const bitBalancePct = (onesCount / totalBits) * 100;
+
+      // 4. Lag-1 Autocorrelation on normalized bytes
+      let mean = 0;
+      for (let i = 0; i < totalBytes; i++) mean += bytes[i];
+      mean /= totalBytes;
+
+      let num = 0;
+      let den = 0;
+      for (let i = 0; i < totalBytes - 1; i++) {
+        const d0 = bytes[i] - mean;
+        const d1 = bytes[i + 1] - mean;
+        num += d0 * d1;
+        den += d0 * d0;
+      }
+      const lag1Autocorr = den > 0 ? num / den : 0;
+
+      return {
+        entropy,
+        chiSquare,
+        bitBalancePct,
+        lag1Autocorr,
+        bins,
+        totalBytes,
+      };
+    }
+
+    function measureAvalancheEffect(factoryFn, trials = 192) {
+      const bitFlipRates = new Float32Array(32);
+      let totalFlippedBits = 0;
+      const totalSampleBits = trials * 32;
+
+      for (let t = 0; t < trials; t++) {
+        const bitPos = t % 32;
+        const baseSeed = (0x517cc1b7 ^ Math.imul(t + 1, 0x9e3779b9)) >>> 0;
+        const perturbedSeed = (baseSeed ^ ((1 << bitPos) >>> 0)) >>> 0;
+
+        const genA = factoryFn(baseSeed);
+        const genB = factoryFn(perturbedSeed);
+
+        // Warm up a couple steps and compare output word
+        let outA = 0;
+        let outB = 0;
+        for (let step = 0; step < 4; step++) {
+          outA = genA() >>> 0;
+          outB = genB() >>> 0;
+        }
+
+        const diff = (outA ^ outB) >>> 0;
+        for (let b = 0; b < 32; b++) {
+          if (((diff >>> b) & 1) === 1) {
+            bitFlipRates[b]++;
+            totalFlippedBits++;
+          }
+        }
+      }
+
+      const trialsPerBit = trials / 32;
+      for (let b = 0; b < 32; b++) {
+        bitFlipRates[b] = (bitFlipRates[b] / trialsPerBit) * 100;
+      }
+
+      const overallAvalanchePct = (totalFlippedBits / totalSampleBits) * 100;
+      return {
+        overallAvalanchePct,
+        bitFlipRates,
+      };
+    }
+
+    function measureThroughputMops(nextUint32Fn, iterations = 350000) {
+      let sink = 0;
+      const start = performance.now();
+      for (let i = 0; i < iterations; i++) {
+        sink ^= nextUint32Fn();
+      }
+      const elapsedMs = Math.max(0.001, performance.now() - start);
+      // Keep sink referenced so JS engines do not elide the loop
+      if (sink === 0xdeadbeef) console.log(sink);
+      const opsPerSec = (iterations / elapsedMs) * 1000;
+      return opsPerSec / 1e6; // Million ops/sec
+    }
+
+    // =========================================================================
+    // Canvas Visualizations
+    // =========================================================================
+    function sizeCanvasToDisplay(canvas) {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const targetW = Math.max(100, Math.floor(rect.width * dpr));
+      const targetH = Math.max(80, Math.floor(rect.height * dpr));
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+      return { w: canvas.width, h: canvas.height, dpr };
+    }
+
+    function drawWaveformCanvas() {
+      const canvas = document.getElementById('waveformCanvas');
+      if (!canvas) return;
+      const { w, h, dpr } = sizeCanvasToDisplay(canvas);
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, w, h);
+
+      // Center axis
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+      ctx.lineWidth = 1 * dpr;
+      ctx.beginPath();
+      ctx.moveTo(0, h / 2);
+      ctx.lineTo(w, h / 2);
+      ctx.stroke();
+
+      const data = state.waveA;
+      if (!data || data.length === 0) return;
+
+      const grad = ctx.createLinearGradient(0, 0, w, 0);
+      grad.addColorStop(0, '#38bdf8');
+      grad.addColorStop(0.5, '#2dd4bf');
+      grad.addColorStop(1, '#818cf8');
+
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 1.5 * dpr;
+      ctx.beginPath();
+
+      const cols = Math.floor(w);
+      const step = Math.max(1, Math.floor(data.length / cols));
+      for (let x = 0; x < cols; x++) {
+        const idx = Math.min(data.length - 1, x * step);
+        const y = h / 2 - data[idx] * (h * 0.42);
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    function drawInterferenceCanvas() {
+      const canvas = document.getElementById('interferenceCanvas');
+      if (!canvas) return;
+      const { w, h, dpr } = sizeCanvasToDisplay(canvas);
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, w, h);
+
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+      ctx.lineWidth = 1 * dpr;
+      ctx.beginPath();
+      ctx.moveTo(0, h / 2);
+      ctx.lineTo(w, h / 2);
+      ctx.stroke();
+
+      const aArr = state.waveA;
+      const bArr = state.waveB;
+      if (!aArr.length || !bArr.length) return;
+
+      const cols = Math.min(Math.floor(w), 600);
+      const span = Math.min(aArr.length, bArr.length, cols * 4);
+      const step = Math.max(1, Math.floor(span / cols));
+
+      // Draw Wave A (sky blue)
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
+      ctx.lineWidth = 1.2 * dpr;
+      ctx.beginPath();
+      for (let i = 0; i < cols; i++) {
+        const x = (i / Math.max(1, cols - 1)) * w;
+        const y = h / 2 - aArr[i * step] * (h * 0.34);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // Draw Wave B (teal)
+      ctx.strokeStyle = 'rgba(45, 212, 191, 0.55)';
+      ctx.lineWidth = 1.2 * dpr;
+      ctx.beginPath();
+      for (let i = 0; i < cols; i++) {
+        const x = (i / Math.max(1, cols - 1)) * w;
+        const y = h / 2 - bArr[i * step] * (h * 0.34);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // Draw Combined Collision Wave psi (bright white/cyan surge)
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = 1.8 * dpr;
+      ctx.beginPath();
+      for (let i = 0; i < cols; i++) {
+        const x = (i / Math.max(1, cols - 1)) * w;
+        const a = aArr[i * step];
+        const b = bArr[i * step];
+        const psi = Math.tanh((a + b + state.couplingKappa * a * b) * 0.9);
+        const y = h / 2 - psi * (h * 0.42);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    function drawHistogramCanvas(bins, totalBytes) {
+      const canvas = document.getElementById('histogramCanvas');
+      if (!canvas || !bins) return;
+      const { w, h, dpr } = sizeCanvasToDisplay(canvas);
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, w, h);
+
+      const expected = totalBytes / 256;
+      const maxVal = Math.max(expected * 1.45, ...bins);
+      const padBottom = 18 * dpr;
+      const plotH = h - padBottom - 8 * dpr;
+
+      const barW = w / 256;
+      for (let i = 0; i < 256; i++) {
+        const ratio = bins[i] / maxVal;
+        const bh = Math.max(1, ratio * plotH);
+        const x = i * barW;
+        const y = plotH - bh + 4 * dpr;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(56, 189, 248, 0.78)' : 'rgba(45, 212, 191, 0.72)';
+        ctx.fillRect(x, y, Math.max(1, barW - 0.5 * dpr), bh);
+      }
+
+      // Expected uniformity reference line
+      const refY = plotH - (expected / maxVal) * plotH + 4 * dpr;
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.8)';
+      ctx.setLineDash([4 * dpr, 4 * dpr]);
+      ctx.lineWidth = 1.2 * dpr;
+      ctx.beginPath();
+      ctx.moveTo(0, refY);
+      ctx.lineTo(w, refY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = `${10 * dpr}px "JetBrains Mono", monospace`;
+      ctx.fillText('0x00', 4 * dpr, h - 4 * dpr);
+      ctx.fillText('0x80', w * 0.48, h - 4 * dpr);
+      ctx.fillText('0xFF', w - 28 * dpr, h - 4 * dpr);
+    }
+
+    function drawAvalancheCanvas(bitFlipRates) {
+      const canvas = document.getElementById('avalancheCanvas');
+      if (!canvas || !bitFlipRates) return;
+      const { w, h, dpr } = sizeCanvasToDisplay(canvas);
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, w, h);
+
+      const padBottom = 18 * dpr;
+      const padTop = 10 * dpr;
+      const plotH = h - padBottom - padTop;
+      const colW = w / 32;
+
+      for (let b = 0; b < 32; b++) {
+        const pct = Math.min(100, Math.max(0, bitFlipRates[b]));
+        const bh = (pct / 100) * plotH;
+        const x = b * colW + 1.5 * dpr;
+        const y = padTop + (plotH - bh);
+        const bw = Math.max(2 * dpr, colW - 3 * dpr);
+
+        const nearIdeal = Math.abs(pct - 50) < 12;
+        ctx.fillStyle = nearIdeal ? 'rgba(45, 212, 191, 0.82)' : 'rgba(56, 189, 248, 0.75)';
+        ctx.fillRect(x, y, bw, bh);
+      }
+
+      // 50% ideal avalanche dashed line
+      const idealY = padTop + plotH * 0.5;
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
+      ctx.setLineDash([4 * dpr, 4 * dpr]);
+      ctx.lineWidth = 1.2 * dpr;
+      ctx.beginPath();
+      ctx.moveTo(0, idealY);
+      ctx.lineTo(w, idealY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = `${10 * dpr}px "JetBrains Mono", monospace`;
+      ctx.fillText('Bit 0', 4 * dpr, h - 4 * dpr);
+      ctx.fillText('50% Target', w - 68 * dpr, idealY - 4 * dpr);
+      ctx.fillText('Bit 31', w - 42 * dpr, h - 4 * dpr);
+    }
+
+    function drawBenchmarkCharts(results) {
+      const qCanvas = document.getElementById('benchQualityCanvas');
+      const sCanvas = document.getElementById('benchSpeedCanvas');
+      if (!qCanvas || !sCanvas || !results || results.length === 0) return;
+
+      // 1. Quality Chart (Avalanche % vs Normalized Entropy % = Entropy/8 * 100)
+      {
+        const { w, h, dpr } = sizeCanvasToDisplay(qCanvas);
+        const ctx = qCanvas.getContext('2d');
+        ctx.clearRect(0, 0, w, h);
+
+        const padLeft = 10 * dpr;
+        const padRight = 10 * dpr;
+        const padTop = 24 * dpr;
+        const padBottom = 28 * dpr;
+        const plotW = w - padLeft - padRight;
+        const plotH = h - padTop - padBottom;
+
+        // 50% reference line
+        const line50Y = padTop + plotH * 0.5;
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
+        ctx.setLineDash([4 * dpr, 4 * dpr]);
+        ctx.beginPath();
+        ctx.moveTo(padLeft, line50Y);
+        ctx.lineTo(w - padRight, line50Y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const groupW = plotW / results.length;
+        results.forEach((r, idx) => {
+          const gx = padLeft + idx * groupW;
+          const barW = Math.min(22 * dpr, groupW * 0.28);
+          const gap = 4 * dpr;
+          const centerX = gx + groupW * 0.5;
+
+          const avaPct = Math.min(100, Math.max(0, r.avalanche));
+          const entPct = Math.min(100, Math.max(0, (r.entropy / 8) * 100));
+
+          const hAva = (avaPct / 100) * plotH;
+          const hEnt = (entPct / 100) * plotH;
+
+          ctx.fillStyle = idx === 0 ? '#38bdf8' : 'rgba(56, 189, 248, 0.55)';
+          ctx.fillRect(centerX - barW - gap * 0.5, padTop + plotH - hAva, barW, hAva);
+
+          ctx.fillStyle = idx === 0 ? '#2dd4bf' : 'rgba(45, 212, 191, 0.55)';
+          ctx.fillRect(centerX + gap * 0.5, padTop + plotH - hEnt, barW, hEnt);
+
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = `${9.5 * dpr}px "JetBrains Mono", monospace`;
+          ctx.textAlign = 'center';
+          ctx.fillText(r.shortName, centerX, h - 9 * dpr);
+        });
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = `${10 * dpr}px "JetBrains Mono", monospace`;
+        ctx.fillText('■ Avalanche % (50% ideal)', padLeft, 13 * dpr);
+        ctx.fillStyle = '#2dd4bf';
+        ctx.fillText('■ Entropy % (100% = 8.0 b/B)', padLeft + 165 * dpr, 13 * dpr);
+      }
+
+      // 2. Speed Chart (Million ops/sec)
+      {
+        const { w, h, dpr } = sizeCanvasToDisplay(sCanvas);
+        const ctx = sCanvas.getContext('2d');
+        ctx.clearRect(0, 0, w, h);
+
+        const padLeft = 10 * dpr;
+        const padRight = 10 * dpr;
+        const padTop = 22 * dpr;
+        const padBottom = 28 * dpr;
+        const plotW = w - padLeft - padRight;
+        const plotH = h - padTop - padBottom;
+
+        const maxMops = Math.max(1, ...results.map((r) => r.mops));
+        const groupW = plotW / results.length;
+
+        results.forEach((r, idx) => {
+          const gx = padLeft + idx * groupW;
+          const barW = Math.min(34 * dpr, groupW * 0.45);
+          const cx = gx + groupW * 0.5;
+          const bh = Math.max(2 * dpr, (r.mops / maxMops) * plotH);
+          const y = padTop + plotH - bh;
+
+          ctx.fillStyle = idx === 0 ? '#2dd4bf' : 'rgba(129, 140, 248, 0.72)';
+          ctx.fillRect(cx - barW * 0.5, y, barW, bh);
+
+          ctx.fillStyle = '#e2e8f0';
+          ctx.font = `${9.5 * dpr}px "JetBrains Mono", monospace`;
+          ctx.textAlign = 'center';
+          ctx.fillText(`${r.mops.toFixed(1)}M`, cx, Math.max(12 * dpr, y - 4 * dpr));
+          ctx.fillStyle = '#cbd5e1';
+          ctx.fillText(r.shortName, cx, h - 9 * dpr);
+        });
+        ctx.textAlign = 'left';
+      }
+    }
+
+    // =========================================================================
+    // UI Update & Orchestration
+    // =========================================================================
+    function formatSeedHex(words) {
+      return words.map((w) => '0x' + (w >>> 0).toString(16).padStart(8, '0')).join(':');
+    }
+
+    function updateAudioMetadataUI() {
+      const buf = state.audioBuffer;
+      const sr = buf ? buf.sampleRate : 44100;
+      const dur = buf ? buf.duration : 6.0;
+      const ch = buf ? buf.numberOfChannels : 2;
+      const len = buf ? buf.length : 264600;
+
+      document.getElementById('audioSourceLabel').textContent = `Source: ${state.sourceLabel}`;
+      document.getElementById('metaSampleRate').textContent = `${sr.toLocaleString()} Hz`;
+      document.getElementById('metaDuration').textContent = `${dur.toFixed(2)} s`;
+      document.getElementById('metaChannels').textContent = `${ch} (${ch === 1 ? 'Mono' : 'Stereo'})`;
+      document.getElementById('metaFrames').textContent = len.toLocaleString();
+      document.getElementById('seedFingerprint').textContent = formatSeedHex(state.seedWords);
+      document.getElementById('liveCoupling').textContent = state.couplingKappa.toFixed(2);
+    }
+
+    function renderLiveOutputs(count = 16) {
+      if (!state.prng) return;
+      const container = document.getElementById('liveRandomOutputs');
+      container.innerHTML = '';
+
+      let lastFloat = 0;
+      for (let i = 0; i < count; i++) {
+        const val = state.prng.nextUint32();
+        lastFloat = val / 4294967296;
+        const cell = document.createElement('div');
+        cell.className = 'rounded-lg bg-slate-900 border border-slate-800 px-2.5 py-1.5 text-sky-200 truncate';
+        cell.title = `Uint32: ${val} | Float: ${lastFloat.toFixed(8)}`;
+        cell.textContent = `0x${(val >>> 0).toString(16).padStart(8, '0')}`;
+        container.appendChild(cell);
+      }
+
+      document.getElementById('prngStepCounter').textContent = `Steps: ${state.prng.steps.toLocaleString()}`;
+      document.getElementById('liveNextFloat').textContent = lastFloat.toFixed(8);
+    }
+
+    function applyAudioBufferAndRecompute(buffer, label) {
+      stopPlayback();
+      state.audioBuffer = buffer;
+      state.sourceLabel = label;
+
+      const { waveA, waveB, seedWords } = extractDualWavesAndSeed(
+        buffer,
+        state.phaseLagMs,
+        state.splitRatio
+      );
+      state.waveA = waveA;
+      state.waveB = waveB;
+      state.seedWords = seedWords;
+      state.prng = new SapphireSurgePRNG(seedWords, waveA, waveB, state.couplingKappa);
+
+      updateAudioMetadataUI();
+      drawWaveformCanvas();
+      drawInterferenceCanvas();
+      renderLiveOutputs(16);
+      runDiagnosticsAndBenchmarks();
+    }
+
+    function runDiagnosticsAndBenchmarks() {
+      if (!state.prng) return;
+
+      const sampleBytes = parseInt(document.getElementById('sampleSizeSelect').value, 10) || 65536;
+
+      // Fresh instance with current seed & waves so diagnostics are deterministic for the active audio
+      const diagPrng = new SapphireSurgePRNG(state.seedWords, state.waveA, state.waveB, state.couplingKappa);
+      const streamStats = analyzeUint32Stream(() => diagPrng.nextUint32(), sampleBytes);
+      const avalancheStats = measureAvalancheEffect((seedWord) => {
+        const perturbedSeed = [
+          seedWord >>> 0,
+          (state.seedWords[1] ^ seedWord) >>> 0,
+          state.seedWords[2],
+          state.seedWords[3],
+        ];
+        const p = new SapphireSurgePRNG(perturbedSeed, state.waveA, state.waveB, state.couplingKappa);
+        return () => p.nextUint32();
+      }, 192);
+
+      // Update KPI cards
+      document.getElementById('diagAvalanche').textContent = `${avalancheStats.overallAvalanchePct.toFixed(2)}%`;
+      const avaDiff = Math.abs(avalancheStats.overallAvalanchePct - 50);
+      document.getElementById('diagAvalancheVerdict').textContent =
+        avaDiff < 4 ? 'Strong Avalanche (~50%)' : avaDiff < 10 ? 'Moderate Avalanche' : 'Weak Avalanche';
+
+      document.getElementById('diagEntropy').textContent = streamStats.entropy.toFixed(4);
+      document.getElementById('diagEntropyVerdict').textContent =
+        streamStats.entropy > 7.99 ? 'Near-Ideal Entropy' : streamStats.entropy > 7.9 ? 'Good Entropy' : 'Sub-Optimal Entropy';
+
+      document.getElementById('diagBitBalance').textContent = `${streamStats.bitBalancePct.toFixed(2)}%`;
+      document.getElementById('diagBitVerdict').textContent =
+        Math.abs(streamStats.bitBalancePct - 50) < 0.35 ? 'Balanced Bits' : 'Slight Bit Bias';
+
+      document.getElementById('diagChiSquare').textContent = streamStats.chiSquare.toFixed(1);
+      document.getElementById('diagChiVerdict').textContent =
+        streamStats.chiSquare >= 210 && streamStats.chiSquare <= 300 ? 'Uniform Distribution' : 'Check Uniformity';
+
+      document.getElementById('diagAutocorr').textContent = streamStats.lag1Autocorr.toFixed(4);
+      document.getElementById('diagAutocorrVerdict').textContent =
+        Math.abs(streamStats.lag1Autocorr) < 0.02 ? 'Low Serial Correlation' : 'Elevated Lag-1';
+
+      drawHistogramCanvas(streamStats.bins, streamStats.totalBytes);
+      drawAvalancheCanvas(avalancheStats.bitFlipRates);
+
+      // Benchmark SapphireSurge vs Standard PRNGs
+      const baseSeed = state.seedWords[0] >>> 0;
+      const contenders = [
+        {
+          name: 'sapphiresurge (Wave × Wave)',
+          shortName: 'SapphireSurge',
+          isPrimary: true,
+          makeGen: (s) => {
+            const p = new SapphireSurgePRNG(
+              [s >>> 0, state.seedWords[1], state.seedWords[2], state.seedWords[3]],
+              state.waveA,
+              state.waveB,
+              state.couplingKappa
+            );
+            return () => p.nextUint32();
+          },
+        },
+        {
+          name: 'xorshift128+',
+          shortName: 'xorshift128+',
+          isPrimary: false,
+          makeGen: (s) => createXorshift128Plus(s),
+        },
+        {
+          name: 'Mulberry32',
+          shortName: 'Mulberry32',
+          isPrimary: false,
+          makeGen: (s) => createMulberry32(s),
+        },
+        {
+          name: 'SplitMix64',
+          shortName: 'SplitMix64',
+          isPrimary: false,
+          makeGen: (s) => createSplitMix64(s),
+        },
+        {
+          name: 'LCG (Park-Miller)',
+          shortName: 'LCG-PM',
+          isPrimary: false,
+          makeGen: (s) => createLCGParkMiller(s),
+        },
+      ];
+
+      const benchSampleBytes = Math.min(sampleBytes, 65536);
+      const benchResults = contenders.map((c) => {
+        const genForStats = c.makeGen(baseSeed);
+        const stats = analyzeUint32Stream(genForStats, benchSampleBytes);
+        const ava = measureAvalancheEffect((s) => c.makeGen(s), 160);
+        const genForSpeed = c.makeGen(baseSeed);
+        const mops = measureThroughputMops(genForSpeed, 300000);
+
+        return {
+          name: c.name,
+          shortName: c.shortName,
+          isPrimary: c.isPrimary,
+          entropy: stats.entropy,
+          avalanche: ava.overallAvalanchePct,
+          chiSquare: stats.chiSquare,
+          bitBalance: stats.bitBalancePct,
+          mops,
+        };
+      });
+
+      state.lastBenchmarks = benchResults;
+      renderBenchmarkTable(benchResults);
+      drawBenchmarkCharts(benchResults);
+    }
+
+    function renderBenchmarkTable(results) {
+      const tbody = document.getElementById('benchmarkTableBody');
+      tbody.innerHTML = '';
+
+      results.forEach((r) => {
+        const tr = document.createElement('tr');
+        tr.className = r.isPrimary
+          ? 'bg-sky-950/30 text-white font-medium'
+          : 'hover:bg-slate-900/50 text-slate-300';
+
+        tr.innerHTML = `
+          <td class="py-3 px-4">
+            <span class="${r.isPrimary ? 'text-sky-300 font-semibold' : 'text-slate-200'}">${r.name}</span>
+          </td>
+          <td class="py-3 px-4 text-teal-300">${r.entropy.toFixed(4)}</td>
+          <td class="py-3 px-4 text-sky-300">${r.avalanche.toFixed(2)}%</td>
+          <td class="py-3 px-4">${r.chiSquare.toFixed(1)}</td>
+          <td class="py-3 px-4">${r.bitBalance.toFixed(2)}%</td>
+          <td class="py-3 px-4 text-indigo-300">${r.mops.toFixed(2)} M/s</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // =========================================================================
+    // Audio Playback Controls
+    // =========================================================================
+    function formatSec(sec) {
+      const s = Math.max(0, Math.floor(sec || 0));
+      const mins = Math.floor(s / 60);
+      const rem = s % 60;
+      return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+    }
+
+    function stopPlayback() {
+      if (state.sourceNode) {
+        try {
+          state.sourceNode.stop();
+          state.sourceNode.disconnect();
+        } catch (_) {}
+        state.sourceNode = null;
+      }
+      if (state.rafPlaybackId) {
+        cancelAnimationFrame(state.rafPlaybackId);
+        state.rafPlaybackId = null;
+      }
+      state.isPlaying = false;
+      state.playOffset = 0;
+      const btnPlay = document.getElementById('btnPlayPause');
+      if (btnPlay) btnPlay.textContent = '▶ Play Audio';
+      const dur = state.audioBuffer ? state.audioBuffer.duration : 6.0;
+      const timeEl = document.getElementById('playbackTime');
+      if (timeEl) timeEl.textContent = `00:00 / ${formatSec(dur)}`;
+    }
+
+    function togglePlayback() {
+      const ctx = ensureAudioContext();
+      if (!ctx || !state.audioBuffer || typeof state.audioBuffer.getChannelData !== 'function') {
+        showToast('Audio playback unavailable in this environment.', 'error');
+        return;
+      }
+
+      const btnPlay = document.getElementById('btnPlayPause');
+      if (state.isPlaying) {
+        if (state.sourceNode) {
+          try { state.sourceNode.stop(); } catch (_) {}
+        }
+        state.playOffset = (ctx.currentTime - state.playStartTime) % state.audioBuffer.duration;
+        state.isPlaying = false;
+        btnPlay.textContent = '▶ Play Audio';
+        return;
+      }
+
+      const src = ctx.createBufferSource();
+      src.buffer = state.audioBuffer;
+      src.loop = true;
+      src.connect(ctx.destination);
+      src.start(0, state.playOffset % state.audioBuffer.duration);
+
+      state.sourceNode = src;
+      state.playStartTime = ctx.currentTime - (state.playOffset % state.audioBuffer.duration);
+      state.isPlaying = true;
+      btnPlay.textContent = '⏸ Pause Audio';
+
+      const tick = () => {
+        if (!state.isPlaying || !state.audioBuffer) return;
+        const elapsed = (ctx.currentTime - state.playStartTime) % state.audioBuffer.duration;
+        document.getElementById('playbackTime').textContent =
+          `${formatSec(elapsed)} / ${formatSec(state.audioBuffer.duration)}`;
+        state.rafPlaybackId = requestAnimationFrame(tick);
+      };
+      state.rafPlaybackId = requestAnimationFrame(tick);
+    }
+
+    // =========================================================================
+    // Event Listeners & Initialization
+    // =========================================================================
+    function bindEvents() {
+      const fileInput = document.getElementById('mp3FileInput');
+      const dropZone = document.getElementById('dropZone');
+
+      const handleFile = async (file) => {
+        if (!file) return;
+        try {
+          showToast(`Decoding "${file.name}" via Web Audio API...`, 'info');
+          const decoded = await decodeUploadedAudioFile(file);
+          applyAudioBufferAndRecompute(decoded, file.name);
+          showToast(`Derived SapphireSurge PRNG from "${file.name}"`, 'success');
+        } catch (err) {
+          showToast(`Could not decode audio: ${err.message || err}`, 'error');
+        }
+      };
+
+      dropZone.addEventListener('click', () => fileInput.click());
+      dropZone.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          fileInput.click();
+        }
+      });
+
+      fileInput.addEventListener('change', (e) => {
+        const f = e.target.files && e.target.files[0];
+        handleFile(f);
+        e.target.value = '';
+      });
+
+      ['dragenter', 'dragover'].forEach((evtName) => {
+        dropZone.addEventListener(evtName, (e) => {
+          e.preventDefault();
+          dropZone.classList.add('border-sky-400', 'bg-sky-950/30');
+        });
+      });
+
+      ['dragleave', 'drop'].forEach((evtName) => {
+        dropZone.addEventListener(evtName, (e) => {
+          e.preventDefault();
+          dropZone.classList.remove('border-sky-400', 'bg-sky-950/30');
+        });
+      });
+
+      dropZone.addEventListener('drop', (e) => {
+        const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        handleFile(f);
+      });
+
+      document.getElementById('btnSynthesizeWaves').addEventListener('click', () => {
+        const synth = createSynthesizedOceanBuffer(6.0, 44100);
+        applyAudioBufferAndRecompute(synth, 'Synthesized Ocean Swells');
+        showToast('Generated fresh dual-swell ocean crash audio.', 'info');
+      });
+
+      document.getElementById('btnRecomputeAll').addEventListener('click', () => {
+        renderLiveOutputs(16);
+        runDiagnosticsAndBenchmarks();
+        showToast('Updated randomness diagnostics & PRNG benchmarks.', 'success');
+      });
+
+      document.getElementById('btnPlayPause').addEventListener('click', togglePlayback);
+      document.getElementById('btnStopAudio').addEventListener('click', () => {
+        stopPlayback();
+        showToast('Audio playback stopped.', 'info');
+      });
+
+      const lagSlider = document.getElementById('phaseLagSlider');
+      lagSlider.addEventListener('input', (e) => {
+        state.phaseLagMs = parseInt(e.target.value, 10);
+        document.getElementById('phaseLagVal').textContent = `${state.phaseLagMs} ms`;
+        if (state.audioBuffer) {
+          const { waveA, waveB, seedWords } = extractDualWavesAndSeed(
+            state.audioBuffer,
+            state.phaseLagMs,
+            state.splitRatio
+          );
+          state.waveA = waveA;
+          state.waveB = waveB;
+          state.seedWords = seedWords;
+          state.prng = new SapphireSurgePRNG(seedWords, waveA, waveB, state.couplingKappa);
+          updateAudioMetadataUI();
+          drawWaveformCanvas();
+          drawInterferenceCanvas();
+          renderLiveOutputs(16);
+        }
+      });
+
+      const splitSlider = document.getElementById('splitRatioSlider');
+      splitSlider.addEventListener('input', (e) => {
+        state.splitRatio = parseInt(e.target.value, 10) / 100;
+        document.getElementById('splitRatioVal').textContent = state.splitRatio.toFixed(2);
+        if (state.audioBuffer) {
+          const { waveA, waveB, seedWords } = extractDualWavesAndSeed(
+            state.audioBuffer,
+            state.phaseLagMs,
+            state.splitRatio
+          );
+          state.waveA = waveA;
+          state.waveB = waveB;
+          state.seedWords = seedWords;
+          state.prng = new SapphireSurgePRNG(seedWords, waveA, waveB, state.couplingKappa);
+          updateAudioMetadataUI();
+          drawWaveformCanvas();
+          drawInterferenceCanvas();
+          renderLiveOutputs(16);
+        }
+      });
+
+      document.getElementById('btnCopySeed').addEventListener('click', () => {
+        const seedText = document.getElementById('seedFingerprint').textContent || '';
+        const temp = document.createElement('textarea');
+        temp.value = seedText;
+        document.body.appendChild(temp);
+        temp.select();
+        try {
+          document.execCommand('copy');
+          showToast('Seed fingerprint copied to clipboard.', 'success');
+        } catch (_) {
+          showToast('Unable to copy automatically.', 'error');
+        }
+        document.body.removeChild(temp);
+      });
+
+      document.getElementById('btnGenerateBatch').addEventListener('click', () => {
+        renderLiveOutputs(16);
+      });
+
+      document.getElementById('btnResetState').addEventListener('click', () => {
+        if (state.prng) {
+          state.prng.reseed(state.seedWords);
+          renderLiveOutputs(16);
+          showToast('SapphireSurge PRNG state reset to derived audio seed.', 'info');
+        }
+      });
+
+      document.getElementById('sampleSizeSelect').addEventListener('change', () => {
+        runDiagnosticsAndBenchmarks();
+      });
+
+      document.getElementById('btnRunBench').addEventListener('click', () => {
+        runDiagnosticsAndBenchmarks();
+        showToast('Completed PRNG benchmark suite.', 'success');
+      });
+
+      window.addEventListener('resize', () => {
+        drawWaveformCanvas();
+        drawInterferenceCanvas();
+        if (state.lastBenchmarks.length > 0) {
+          drawBenchmarkCharts(state.lastBenchmarks);
+        }
+        runDiagnosticsAndBenchmarks();
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      bindEvents();
+      const initialBuffer = createSynthesizedOceanBuffer(6.0, 44100);
+      applyAudioBufferAndRecompute(initialBuffer, 'Synthesized Ocean Swells');
+    });
+  </script>
+</body>
+</html>

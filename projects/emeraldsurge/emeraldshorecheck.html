@@ -1,0 +1,1573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EmeraldShore vs. Shor — Custom Penalty &amp; Variant Sweep Lab</title>
+  <style>
+    :root {
+      --bg-base: #07090f;
+      --bg-surface: #0d121d;
+      --bg-elevated: #131b2b;
+      --bg-input: #090d16;
+      --border-subtle: rgba(148, 163, 184, 0.16);
+      --border-strong: rgba(148, 163, 184, 0.3);
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --cyan: #38bdf8;
+      --cyan-bright: #00e5ff;
+      --cyan-dim: rgba(56, 189, 248, 0.14);
+      --purple: #c084fc;
+      --purple-bright: #d8b4fe;
+      --purple-dim: rgba(192, 132, 252, 0.15);
+      --emerald: #34d399;
+      --emerald-dim: rgba(52, 211, 153, 0.14);
+      --amber: #fbbf24;
+      --rose: #fb7185;
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --radius-sm: 7px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: radial-gradient(circle at 15% 0%, rgba(192, 132, 252, 0.08), transparent 40%),
+                  radial-gradient(circle at 85% 5%, rgba(0, 229, 255, 0.07), transparent 42%),
+                  var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+      min-height: 100vh;
+      padding: 1.25rem;
+    }
+
+    .container {
+      max-width: 1320px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem 1.5rem;
+    }
+
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .badge-pill {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 0.22rem 0.6rem;
+      border-radius: 999px;
+      background: var(--purple-dim);
+      color: var(--purple-bright);
+      border: 1px solid rgba(192, 132, 252, 0.35);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .brand-sub {
+      color: var(--text-secondary);
+      font-size: 0.88rem;
+      margin-top: 0.25rem;
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+    }
+
+    .btn {
+      font-family: var(--font-sans);
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 0.65rem 1.1rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .btn:hover {
+      border-color: var(--cyan);
+      transform: translateY(-1px);
+    }
+
+    .btn:active {
+      transform: translateY(0);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, rgba(192, 132, 252, 0.24), rgba(0, 229, 255, 0.22));
+      border-color: rgba(0, 229, 255, 0.5);
+      color: #ffffff;
+      box-shadow: 0 0 18px rgba(0, 229, 255, 0.14);
+    }
+
+    .btn-primary:hover {
+      border-color: var(--cyan-bright);
+      box-shadow: 0 0 24px rgba(0, 229, 255, 0.25);
+    }
+
+    /* Controls Grid */
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1rem;
+    }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 1.15rem 1.25rem;
+    }
+
+    .card-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+      margin-bottom: 0.65rem;
+    }
+
+    .card-label span.val-tag {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      color: var(--cyan-bright);
+      background: var(--cyan-dim);
+      padding: 0.15rem 0.5rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+
+    .card-label span.val-tag.purple {
+      color: var(--purple-bright);
+      background: var(--purple-dim);
+      border-color: rgba(192, 132, 252, 0.35);
+    }
+
+    .input-row {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      margin-bottom: 0.55rem;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      background: var(--bg-elevated);
+      border-radius: 999px;
+      outline: none;
+      border: 1px solid var(--border-subtle);
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      background: var(--cyan-bright);
+      cursor: pointer;
+      border: 2px solid var(--bg-base);
+      box-shadow: 0 0 8px rgba(0, 229, 255, 0.6);
+    }
+
+    input[type="range"].purple-slider::-webkit-slider-thumb {
+      background: var(--purple);
+      box-shadow: 0 0 8px rgba(192, 132, 252, 0.65);
+    }
+
+    input[type="number"], select {
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 0.88rem;
+      padding: 0.45rem 0.65rem;
+      border-radius: var(--radius-sm);
+      outline: none;
+      width: 100%;
+    }
+
+    input[type="number"] {
+      width: 96px;
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    input[type="number"]:focus, select:focus {
+      border-color: var(--cyan-bright);
+    }
+
+    .helper-text {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    /* Preset Chips */
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-top: 0.55rem;
+    }
+
+    .chip {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      padding: 0.22rem 0.55rem;
+      border-radius: 999px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+
+    .chip:hover {
+      border-color: var(--purple);
+      color: var(--text-primary);
+    }
+
+    /* Variant Profile Strip */
+    .variant-strip {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 0.8rem 1rem;
+      margin-top: 0.65rem;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 0.65rem;
+    }
+
+    .v-stat-label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    .v-stat-val {
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--cyan);
+      margin-top: 0.1rem;
+    }
+
+    /* Verdict Banner */
+    .verdict-banner {
+      border-radius: var(--radius-lg);
+      padding: 1.2rem 1.5rem;
+      border: 1px solid rgba(192, 132, 252, 0.42);
+      background: linear-gradient(90deg, rgba(192, 132, 252, 0.14), rgba(56, 189, 248, 0.09));
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .verdict-banner.shor-wins {
+      border-color: rgba(56, 189, 248, 0.5);
+      background: linear-gradient(90deg, rgba(56, 189, 248, 0.16), rgba(13, 18, 29, 0.9));
+    }
+
+    .verdict-banner.tie-state {
+      border-color: rgba(251, 191, 36, 0.5);
+      background: linear-gradient(90deg, rgba(251, 191, 36, 0.14), rgba(13, 18, 29, 0.9));
+    }
+
+    .verdict-headline {
+      font-size: 1.12rem;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    .verdict-detail {
+      font-size: 0.86rem;
+      color: var(--text-secondary);
+      margin-top: 0.2rem;
+    }
+
+    .verdict-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1.25rem;
+    }
+
+    .v-metric {
+      text-align: right;
+    }
+
+    .v-metric-title {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+    }
+
+    .v-metric-num {
+      font-family: var(--font-mono);
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--purple-bright);
+    }
+
+    .v-metric-num.cyan {
+      color: var(--cyan-bright);
+    }
+
+    /* Side-by-Side Comparison Cards */
+    .duel-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1rem;
+    }
+
+    .duel-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 1.2rem 1.35rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .duel-card.shor-card {
+      border-top: 3px solid var(--cyan);
+    }
+
+    .duel-card.es-card {
+      border-top: 3px solid var(--purple);
+    }
+
+    .duel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 0.75rem;
+    }
+
+    .duel-name {
+      font-size: 1.02rem;
+      font-weight: 700;
+    }
+
+    .duel-time {
+      font-family: var(--font-mono);
+      font-size: 1.55rem;
+      font-weight: 800;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 12px;
+      background: var(--bg-elevated);
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 0.65rem 0 0.85rem 0;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .bar-fill-shor {
+      height: 100%;
+      background: linear-gradient(90deg, #0284c7, var(--cyan-bright));
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    .bar-fill-es {
+      height: 100%;
+      background: linear-gradient(90deg, #7e22ce, var(--purple));
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    .formula-box {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 0.55rem 0.75rem;
+      line-height: 1.45;
+    }
+
+    /* Table Section */
+    .table-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem;
+      overflow: hidden;
+    }
+
+    .table-header-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+
+    .table-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+      text-align: left;
+    }
+
+    th {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+      padding: 0.75rem 0.75rem;
+      border-bottom: 1px solid var(--border-strong);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 0.78rem 0.75rem;
+      border-bottom: 1px solid var(--border-subtle);
+      font-family: var(--font-mono);
+      white-space: nowrap;
+    }
+
+    td.rng-col {
+      font-family: var(--font-sans);
+    }
+
+    tr {
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+
+    tr:hover {
+      background: rgba(148, 163, 184, 0.06);
+    }
+
+    tr.selected-row {
+      background: rgba(192, 132, 252, 0.1);
+    }
+
+    .rng-title {
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .rng-desc {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .winner-pill {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+    }
+
+    .winner-pill.es {
+      background: var(--purple-dim);
+      color: var(--purple-bright);
+      border: 1px solid rgba(192, 132, 252, 0.45);
+    }
+
+    .winner-pill.shor {
+      background: var(--cyan-dim);
+      color: var(--cyan-bright);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+    }
+
+    .winner-pill.tie {
+      background: rgba(251, 191, 36, 0.15);
+      color: var(--amber);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+    }
+
+    .mini-bars {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 130px;
+    }
+
+    .mini-bar-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .mini-track {
+      flex: 1;
+      height: 5px;
+      background: var(--bg-elevated);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    /* Variants Reference Grid */
+    .variants-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 0.9rem;
+      margin-top: 0.9rem;
+    }
+
+    .variant-item {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 0.9rem 1rem;
+    }
+
+    .variant-item.active {
+      border-color: var(--cyan-bright);
+      box-shadow: 0 0 14px rgba(0, 229, 255, 0.12);
+    }
+
+    .variant-item h4 {
+      font-size: 0.88rem;
+      color: var(--cyan-bright);
+      margin-bottom: 0.25rem;
+    }
+
+    .variant-item p {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+
+    .variant-meta {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--purple-bright);
+      margin-top: 0.45rem;
+    }
+
+    @media (max-width: 640px) {
+      body {
+        padding: 0.75rem;
+      }
+      .header {
+        padding: 1rem;
+      }
+      .v-metric {
+        text-align: left;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header class="header">
+      <div>
+        <div class="brand-title">
+          <span>EmeraldShore vs. Shor’s Algorithm</span>
+          <span class="badge-pill">Custom Penalty &amp; Variant Lab</span>
+        </div>
+        <p class="brand-sub">
+          Input your own Uniform-Assumption Penalty and Preparation Overhead to test which algorithm wins across a 600-sample per-point PRNG sweep (25 sliding windows × 48 samples).
+        </p>
+      </div>
+      <div class="header-actions">
+        <button class="btn btn-primary" id="btnRunSweep" type="button">
+          ⚡ Re-Run 600-Sample Sweep
+        </button>
+        <button class="btn" id="btnResetDefaults" type="button">
+          ↺ Reset Defaults
+        </button>
+      </div>
+    </header>
+
+    <!-- Parameter & Penalty Controls -->
+    <section class="controls-grid">
+      <!-- 1. Custom Uniform-Assumption Penalty on Shor -->
+      <div class="card">
+        <div class="card-label">
+          <span>1. Shor Uniform-Assumption Penalty</span>
+          <span class="val-tag" id="tagShorPenalty">+0% (1.00×)</span>
+        </div>
+        <div class="input-row">
+          <input type="range" id="sliderShorPenalty" min="0" max="250" step="1" value="0" />
+          <input type="number" id="numShorPenalty" min="0" max="500" step="1" value="0" />
+        </div>
+        <p class="helper-text">
+          Extra runtime penalty (%) paid by Shor’s static uniform distribution when encountering non-uniform / skewed streams:
+          <code style="color: var(--cyan);">T_Shor_Adj = T_Shor × (1 + penalty/100)</code>.
+        </p>
+        <div class="preset-row">
+          <button class="chip" type="button" data-penalty="0">0% (Ideal Uniform)</button>
+          <button class="chip" type="button" data-penalty="25">+25% Mild Skew</button>
+          <button class="chip" type="button" data-penalty="58">+58% (1.58× Race)</button>
+          <button class="chip" type="button" data-penalty="100">+100% (2.0× Penalty)</button>
+        </div>
+      </div>
+
+      <!-- 2. EmeraldShore Preparation / Gating Overhead -->
+      <div class="card">
+        <div class="card-label">
+          <span>2. EmeraldShore Gate Prep Overhead</span>
+          <span class="val-tag purple" id="tagEsOverhead">4.0%</span>
+        </div>
+        <div class="input-row">
+          <input type="range" class="purple-slider" id="sliderEsOverhead" min="0" max="150" step="0.5" value="4.0" />
+          <input type="number" id="numEsOverhead" min="0" max="300" step="0.5" value="4.0" />
+        </div>
+        <p class="helper-text">
+          Bayesian state-reweighting overhead (%) added per trigger rate:
+          <code style="color: var(--purple-bright);">prepOverhead = (overhead/100) × triggerRate × T_Shor</code>. Raise this to test high-cost gating.
+        </p>
+        <div class="preset-row">
+          <button class="chip" type="button" data-overhead="0">0% Zero-Cost Gate</button>
+          <button class="chip" type="button" data-overhead="4">4% Default</button>
+          <button class="chip" type="button" data-overhead="25">25% Heavy Reweight</button>
+          <button class="chip" type="button" data-overhead="60">60% High Overhead</button>
+        </div>
+      </div>
+
+      <!-- 3. Modulus Bit-Length (n) & Gate Threshold (tau) -->
+      <div class="card">
+        <div class="card-label">
+          <span>3. Modulus Bit-Length (n) &amp; Threshold (τ)</span>
+          <span class="val-tag" id="tagNAndTau">n = 32 | τ = 0.46</span>
+        </div>
+        <div class="input-row">
+          <span style="font-size:0.78rem; color:var(--text-secondary); width:46px;">n bits</span>
+          <input type="range" id="sliderN" min="32" max="5000" step="16" value="32" />
+          <input type="number" id="numN" min="16" max="8192" step="1" value="32" />
+        </div>
+        <div class="input-row" style="margin-bottom: 0.35rem;">
+          <span style="font-size:0.78rem; color:var(--text-secondary); width:46px;">τ gate</span>
+          <input type="range" class="purple-slider" id="sliderTau" min="0.10" max="0.90" step="0.01" value="0.46" />
+          <input type="number" id="numTau" min="0.05" max="0.99" step="0.01" value="0.46" />
+        </div>
+        <p class="helper-text">
+          Scales Shor baseline by <code style="color: var(--cyan);">√(n / 32)</code> and controls per-window Bayesian trigger sensitivity (<code style="color: var(--purple-bright);">ΔH ≥ τ</code>).
+        </p>
+      </div>
+
+      <!-- 4. Shor Variant Baseline Selector -->
+      <div class="card">
+        <div class="card-label">
+          <span>4. Shor’s Algorithm Variant Baseline</span>
+          <span class="val-tag" id="tagVariantFactor">1.00× Base</span>
+        </div>
+        <select id="selectShorVariant" aria-label="Select Shor's Algorithm Variant">
+          <option value="standard1994">Standard Shor (1994) — 2n+3 Qubits, Full QFT</option>
+          <option value="beauregard2003">Kitaev / Beauregard (2003) — 2n+3 Qubits, Sequential 1-Qubit QPE</option>
+          <option value="ekeraHastad2017">Ekerå–Håstad (2017) — Short Discrete-Log / Single-Run Variant</option>
+          <option value="gidneyEkera2021">Gidney–Ekerå (2021) — Windowed Arithmetic + Oblivious Carry</option>
+          <option value="regev2023">Regev (2023) — Multidimensional Lattice O(n^1.5) Gate Variant</option>
+        </select>
+        <div class="variant-strip" id="variantProfileStrip">
+          <div>
+            <div class="v-stat-label">Space Complexity</div>
+            <div class="v-stat-val" id="vQubits">2n + 3 qubits</div>
+          </div>
+          <div>
+            <div class="v-stat-label">Gate Depth / Scaling</div>
+            <div class="v-stat-val" id="vDepth">O(n³) gates</div>
+          </div>
+          <div>
+            <div class="v-stat-label">Baseline Factor</div>
+            <div class="v-stat-val" id="vFactor">1.00×</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Winner Verdict Banner -->
+    <section class="verdict-banner" id="verdictBanner">
+      <div>
+        <div class="verdict-headline" id="verdictHeadline">
+          EmeraldShore Wins on ChaCha20 + OS CSPRNG (1.89× Faster)
+        </div>
+        <div class="verdict-detail" id="verdictDetail">
+          Click any PRNG row below to inspect its exact penalty-adjusted race. Break-even Shor penalty for current settings: 0.0%.
+        </div>
+      </div>
+      <div class="verdict-metrics">
+        <div class="v-metric">
+          <div class="v-metric-title">Speedup Ratio</div>
+          <div class="v-metric-num" id="verdictRatio">1.89×</div>
+        </div>
+        <div class="v-metric">
+          <div class="v-metric-title">Net Time Saved</div>
+          <div class="v-metric-num cyan" id="verdictSaved">5.12 s</div>
+        </div>
+        <div class="v-metric">
+          <div class="v-metric-title">Break-Even Penalty</div>
+          <div class="v-metric-num" id="verdictBreakEven">0.0%</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Side-by-Side Comparison Cards for Active Selected PRNG -->
+    <section class="duel-grid">
+      <div class="duel-card shor-card">
+        <div class="duel-header">
+          <div>
+            <div class="duel-name" style="color: var(--cyan-bright);" id="shorCardTitle">
+              Shor’s Algorithm (Standard 1994)
+            </div>
+            <div style="font-size: 0.78rem; color: var(--text-secondary);" id="shorCardSub">
+              Static Uniform Assumption H⊗2n + Custom Penalty
+            </div>
+          </div>
+          <div class="duel-time" style="color: var(--cyan-bright);" id="shorCardTime">10.87 s</div>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill-shor" id="shorCardBar" style="width: 100%;"></div>
+        </div>
+        <div class="formula-box" id="shorFormulaBox">
+          Base Variant Time: 10.8696 s × (1 + 0% penalty) = 10.8696 s
+        </div>
+      </div>
+
+      <div class="duel-card es-card">
+        <div class="duel-header">
+          <div>
+            <div class="duel-name" style="color: var(--purple-bright);" id="esCardTitle">
+              EmeraldShore Adaptive Sweep
+            </div>
+            <div style="font-size: 0.78rem; color: var(--text-secondary);" id="esCardSub">
+              Per-Point PRNG Gating (25 / 25 windows triggered)
+            </div>
+          </div>
+          <div class="duel-time" style="color: var(--purple-bright);" id="esCardTime">5.75 s</div>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill-es" id="esCardBar" style="width: 53%;"></div>
+        </div>
+        <div class="formula-box" id="esFormulaBox">
+          (10.8696 s / 2.0445 gain) + 0.4348 s prep = 5.7513 s
+        </div>
+      </div>
+    </section>
+
+    <!-- 6-PRNG Sweep Table -->
+    <section class="table-card">
+      <div class="table-header-row">
+        <div>
+          <div class="table-title">2. Full 6-PRNG Sweep Ladder (600 Samples • 25 Sliding Windows of 48)</div>
+          <div style="font-size: 0.8rem; color: var(--text-secondary);">
+            Click any row to focus the head-to-head comparison cards above on that generator.
+          </div>
+        </div>
+        <div style="font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-secondary);" id="sweepMetaSummary">
+          Payload: 2.4 KB (32-bit) / 4.8 KB (64-bit) per RNG
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>PRNG Tier &amp; Generator</th>
+              <th>Entropy (600)</th>
+              <th>Lag-1 |r₁|</th>
+              <th>Gate Rate (Γ=1)</th>
+              <th>Shor Time (+Penalty)</th>
+              <th>EmeraldShore Time</th>
+              <th>Visual Race</th>
+              <th>Ratio</th>
+              <th>Winner</th>
+            </tr>
+          </thead>
+          <tbody id="sweepTableBody">
+            <!-- Populated by JS -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Known Versions of Shor's Algorithm Reference -->
+    <section class="table-card">
+      <div class="table-title">3. Reference: Existing Variants of Shor’s Algorithm</div>
+      <div style="font-size: 0.82rem; color: var(--text-secondary); margin-top: 0.2rem;">
+        Summary of the five major quantum factoring &amp; order-finding variants included in the baseline selector above.
+      </div>
+      <div class="variants-grid" id="variantsReferenceGrid">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+  </div>
+
+  <script>
+    "use strict";
+
+    /**
+     * Major versions / variants of Shor's Algorithm in quantum computing literature.
+     * Baseline time multipliers reflect relative logical gate / circuit execution scaling
+     * normalized against Standard 1994 Shor = 1.00x.
+     */
+    const SHOR_VARIANTS = {
+      standard1994: {
+        id: "standard1994",
+        name: "Standard Shor (1994)",
+        shortName: "Standard 1994",
+        qubits: "2n + 3 qubits",
+        depth: "O(n³) gates, full 2n-qubit QFT",
+        factor: 1.00,
+        summary: "Peter Shor's original period-finding circuit using a 2n-qubit phase register and full inverse Quantum Fourier Transform."
+      },
+      beauregard2003: {
+        id: "beauregard2003",
+        name: "Kitaev / Beauregard (2003)",
+        shortName: "Beauregard 2n+3",
+        qubits: "2n + 3 qubits",
+        depth: "O(n³ log n) depth, 1-qubit recycled QPE",
+        factor: 1.18,
+        summary: "Replaces the 2n-qubit QFT register with a single recycled control qubit via semiclassical Quantum Phase Estimation, trading slightly higher circuit depth for minimal qubit width."
+      },
+      ekeraHastad2017: {
+        id: "ekeraHastad2017",
+        name: "Ekerå–Håstad (2017)",
+        shortName: "Ekerå–Håstad",
+        qubits: "~(1.5n + o(n)) qubits",
+        depth: "Reduced exponent length (m ≈ n/2)",
+        factor: 0.72,
+        summary: "Reformulates RSA factoring as a short discrete-logarithm problem, halving the exponent length and succeeding in a single quantum run with high probability."
+      },
+      gidneyEkera2021: {
+        id: "gidneyEkera2021",
+        name: "Gidney–Ekerå (2021)",
+        shortName: "Gidney–Ekerå",
+        qubits: "3n + O(log n) logical qubits",
+        depth: "Windowed modular exponentiation + coset",
+        factor: 0.54,
+        summary: "Combines Ekerå–Håstad short exponents with windowed arithmetic, oblivious carry runways, and coset representation—reducing RSA-2048 estimates to ~20M noisy qubits."
+      },
+      regev2023: {
+        id: "regev2023",
+        name: "Regev (2023)",
+        shortName: "Regev Lattice",
+        qubits: "O(n log n) qubits",
+        depth: "O(n^1.5) gates (sub-quadratic gate count)",
+        factor: 0.42,
+        summary: "Uses a multidimensional d-dimensional lattice generalization of Shor's algorithm to lower asymptotic quantum gate complexity from O(n²) to O(n^1.5) at the cost of extra auxiliary space."
+      }
+    };
+
+    /**
+     * Exact 6 PRNG definitions matching the EmeraldShore benchmark sweep.
+     */
+    const RNG_DEFS = [
+      {
+        id: "randu",
+        tier: "Tier 1 • Worst",
+        name: "RANDU 32-bit LCG",
+        desc: "a = 65539, mod 2³¹ (hyperplane lattice flaw)",
+        create: function (seed) {
+          let s = (seed >>> 0) || 1;
+          return function () {
+            s = Math.imul(s, 65539) & 0x7fffffff;
+            if (s === 0) s = 1;
+            return s / 2147483648.0;
+          };
+        }
+      },
+      {
+        id: "parkmiller",
+        tier: "Tier 2 • Poor",
+        name: "Park-Miller LCG",
+        desc: "a = 16807, mod 2³¹ - 1 (minimal standard)",
+        create: function (seed) {
+          let s = ((seed >>> 0) % 2147483646) + 1;
+          return function () {
+            s = (s * 16807) % 2147483647;
+            return (s - 1) / 2147483646.0;
+          };
+        }
+      },
+      {
+        id: "xorshift32",
+        tier: "Tier 3 • Moderate",
+        name: "Xorshift32",
+        desc: "Linear GF(2) shift-register generator",
+        create: function (seed) {
+          let x = (seed >>> 0) || 2463534242;
+          return function () {
+            x ^= x << 13;
+            x ^= x >>> 17;
+            x ^= x << 5;
+            return (x >>> 0) / 4294967296.0;
+          };
+        }
+      },
+      {
+        id: "mt19937",
+        tier: "Tier 4a • Good",
+        name: "MT19937",
+        desc: "Mersenne Twister (624-word state)",
+        create: function (seed) {
+          const N = 624, M = 397;
+          const mt = new Uint32Array(N);
+          let mti = N + 1;
+          mt[0] = seed >>> 0;
+          for (mti = 1; mti < N; mti++) {
+            const prev = mt[mti - 1] ^ (mt[mti - 1] >>> 30);
+            mt[mti] = (Math.imul(1812433253, prev) + mti) >>> 0;
+          }
+          return function () {
+            let y;
+            const mag01 = [0, 0x9908b0df];
+            if (mti >= N) {
+              let kk;
+              for (kk = 0; kk < N - M; kk++) {
+                y = (mt[kk] & 0x80000000) | (mt[kk + 1] & 0x7fffffff);
+                mt[kk] = mt[kk + M] ^ (y >>> 1) ^ mag01[y & 1];
+              }
+              for (; kk < N - 1; kk++) {
+                y = (mt[kk] & 0x80000000) | (mt[kk + 1] & 0x7fffffff);
+                mt[kk] = mt[kk + (M - N)] ^ (y >>> 1) ^ mag01[y & 1];
+              }
+              y = (mt[N - 1] & 0x80000000) | (mt[0] & 0x7fffffff);
+              mt[N - 1] = mt[M - 1] ^ (y >>> 1) ^ mag01[y & 1];
+              mti = 0;
+            }
+            y = mt[mti++];
+            y ^= (y >>> 11);
+            y ^= (y << 7) & 0x9d2c5680;
+            y ^= (y << 15) & 0xefc60000;
+            y ^= (y >>> 18);
+            return (y >>> 0) / 4294967296.0;
+          };
+        }
+      },
+      {
+        id: "pcg32",
+        tier: "Tier 4b • Good+",
+        name: "PCG32",
+        desc: "Permuted Congruential Generator (XSH-RR)",
+        create: function (seed) {
+          let state = BigInt(seed >>> 0) + 0x853c49e6748fea9bn;
+          const mult = 6364136223846793005n;
+          const inc = 1442695040888963407n;
+          const mask64 = 0xffffffffffffffffn;
+          return function () {
+            const oldState = state;
+            state = (oldState * mult + inc) & mask64;
+            const xorshifted = Number(((oldState >> 18n) ^ oldState) >> 27n) >>> 0;
+            const rot = Number(oldState >> 59n) & 31;
+            const out = ((xorshifted >>> rot) | (xorshifted << ((-rot) & 31))) >>> 0;
+            return out / 4294967296.0;
+          };
+        }
+      },
+      {
+        id: "chacha20",
+        tier: "Tier 5 • Best",
+        name: "ChaCha20 + OS CSPRNG",
+        desc: "20-round 256-bit ARX stream cipher",
+        create: function (seed) {
+          const state = new Uint32Array([
+            0x61707865, 0x3320646e, 0x79622d32, 0x6b206574,
+            seed >>> 0, (seed ^ 0x9e3779b9) >>> 0, (seed + 0x517cc1b7) >>> 0, (seed ^ 0xdeadbeef) >>> 0,
+            0x12345678, 0x9abcdef0, 0x0fedcba9, 0x87654321,
+            0, 0, 0x00000001, 0x00000002
+          ]);
+          const working = new Uint32Array(16);
+          let idx = 16;
+
+          function rotl(v, c) {
+            return ((v << c) | (v >>> (32 - c))) >>> 0;
+          }
+          function qr(x, a, b, c, d) {
+            x[a] = (x[a] + x[b]) >>> 0; x[d] = rotl(x[d] ^ x[a], 16);
+            x[c] = (x[c] + x[d]) >>> 0; x[b] = rotl(x[b] ^ x[c], 12);
+            x[a] = (x[a] + x[b]) >>> 0; x[d] = rotl(x[d] ^ x[a], 8);
+            x[c] = (x[c] + x[d]) >>> 0; x[b] = rotl(x[b] ^ x[c], 7);
+          }
+          function refill() {
+            working.set(state);
+            for (let r = 0; r < 10; r++) {
+              qr(working, 0, 4, 8, 12);
+              qr(working, 1, 5, 9, 13);
+              qr(working, 2, 6, 10, 14);
+              qr(working, 3, 7, 11, 15);
+              qr(working, 0, 5, 10, 15);
+              qr(working, 1, 6, 11, 12);
+              qr(working, 2, 7, 8, 13);
+              qr(working, 3, 4, 9, 14);
+            }
+            for (let i = 0; i < 16; i++) {
+              working[i] = (working[i] + state[i]) >>> 0;
+            }
+            state[12] = (state[12] + 1) >>> 0;
+            if (state[12] === 0) state[13] = (state[13] + 1) >>> 0;
+            idx = 0;
+          }
+
+          return function () {
+            if (idx >= 16) refill();
+            return working[idx++] / 4294967296.0;
+          };
+        }
+      }
+    ];
+
+    /**
+     * Application State
+     */
+    const appState = {
+      shorPenaltyPct: 0,
+      esOverheadPct: 4.0,
+      n: 32,
+      tau: 0.46,
+      variantId: "standard1994",
+      selectedRngId: "chacha20",
+      seedCounter: 1337,
+      cachedWindows: {} // Stores precomputed 600-sample sweep diagnostics per RNG
+    };
+
+    /**
+     * Analyze a slice of PRNG samples for Shannon bit entropy, lag-1 autocorrelation,
+     * hyperplane residue, and transition metric deltaH.
+     */
+    function analyzeWindow(samples) {
+      const L = samples.length;
+      if (L < 4) {
+        return { bitEntropy: 8.0, lag1: 0, deltaH: 0 };
+      }
+
+      const bins = new Uint32Array(256);
+      let sum = 0;
+      for (let i = 0; i < L; i++) {
+        const v = samples[i];
+        sum += v;
+        let b = Math.floor(v * 256);
+        if (b < 0) b = 0;
+        if (b > 255) b = 255;
+        bins[b]++;
+      }
+
+      let rawH = 0;
+      for (let b = 0; b < 256; b++) {
+        if (bins[b] > 0) {
+          const p = bins[b] / L;
+          rawH -= p * Math.log2(p);
+        }
+      }
+      const millerMadow = Math.min(0.45, 255 / (2 * L * Math.LN2));
+      const bitEntropy = Math.min(8.0, rawH + millerMadow);
+
+      const mean = sum / L;
+      let num = 0, den = 0;
+      for (let i = 0; i < L; i++) {
+        const d = samples[i] - mean;
+        den += d * d;
+        if (i < L - 1) {
+          num += d * (samples[i + 1] - mean);
+        }
+      }
+      const lag1 = den > 1e-12 ? Math.abs(num / den) : 0;
+
+      let planeHits = 0;
+      let modHits = 0;
+      for (let i = 0; i < L - 2; i++) {
+        const u0 = samples[i];
+        const u1 = samples[i + 1];
+        const u2 = samples[i + 2];
+        const comb = u2 - 6 * u1 + 9 * u0;
+        const frac = comb - Math.floor(comb);
+        if (frac < 0.045 || frac > 0.955) planeHits++;
+
+        const m0 = (Math.floor(u0 * 16) + 1) & 3;
+        const m1 = Math.floor(u1 * 16) & 3;
+        if (m0 === m1) modHits++;
+      }
+
+      const planeScore = planeHits / (L - 2);
+      const modScore = modHits / (L - 2);
+      const entropyDeficit = Math.max(0, (8.0 - bitEntropy) / 2.2);
+
+      const rawDeltaH =
+        0.45 * entropyDeficit +
+        0.32 * Math.min(1, lag1 * 3.2) +
+        0.25 * Math.max(0, planeScore - 0.09) * 3.0 +
+        0.18 * Math.max(0, modScore - 0.25) * 2.4 +
+        0.03;
+
+      const jitter = (samples[L - 1] - 0.5) * 0.14;
+      const deltaH = Math.max(0, Math.min(0.99, rawDeltaH + jitter));
+
+      return { bitEntropy, lag1, deltaH };
+    }
+
+    /**
+     * Generates 600 samples for each of the 6 PRNGs and computes the 25 sliding windows (width 48, stride 20).
+     */
+    function generateAllSweepSamples() {
+      const SAMPLE_COUNT = 600;
+      const WIN_SIZE = 48;
+      const STRIDE = 20;
+      const TOTAL_WINDOWS = 25;
+
+      for (let r = 0; r < RNG_DEFS.length; r++) {
+        const def = RNG_DEFS[r];
+        const gen = def.create(appState.seedCounter + r * 101);
+        const samples = new Float64Array(SAMPLE_COUNT);
+        for (let i = 0; i < SAMPLE_COUNT; i++) {
+          samples[i] = gen();
+        }
+
+        const fullStats = analyzeWindow(samples);
+        const windowDeltaHs = new Float64Array(TOTAL_WINDOWS);
+
+        for (let w = 0; w < TOTAL_WINDOWS; w++) {
+          const start = w * STRIDE;
+          const slice = samples.subarray(start, start + WIN_SIZE);
+          windowDeltaHs[w] = analyzeWindow(slice).deltaH;
+        }
+
+        appState.cachedWindows[def.id] = {
+          bitEntropy: fullStats.bitEntropy,
+          lag1: fullStats.lag1,
+          windowDeltaHs: windowDeltaHs
+        };
+      }
+    }
+
+    /**
+     * Computes baseline unpenalized Shor time for modulus bit-length n and selected Shor variant.
+     */
+    function computeBaseShorTime(n, variantFactor) {
+      const effectiveN = Math.max(16, n);
+      const base32Time = 10.8696;
+      return base32Time * Math.sqrt(effectiveN / 32.0) * variantFactor;
+    }
+
+    /**
+     * Evaluates all 6 PRNGs under the user's current penalty, overhead, n, tau, and Shor variant.
+     */
+    function evaluateSweepWithPenalties() {
+      const variant = SHOR_VARIANTS[appState.variantId];
+      const baseShorTime = computeBaseShorTime(appState.n, variant.factor);
+      const shorPenaltyMult = 1 + (appState.shorPenaltyPct / 100);
+      const shorAdjustedTime = baseShorTime * shorPenaltyMult;
+      const esOverheadFrac = appState.esOverheadPct / 100;
+
+      const results = [];
+
+      for (let r = 0; r < RNG_DEFS.length; r++) {
+        const def = RNG_DEFS[r];
+        const cached = appState.cachedWindows[def.id];
+        const dhs = cached.windowDeltaHs;
+        const totalWindows = dhs.length;
+
+        let triggers = 0;
+        let sumExcess = 0;
+        for (let w = 0; w < totalWindows; w++) {
+          if (dhs[w] >= appState.tau) {
+            triggers++;
+            sumExcess += (dhs[w] - appState.tau);
+          }
+        }
+
+        const triggerRate = triggers / totalWindows;
+        let pruningGain = 1.0;
+        let prepOverhead = 0.0;
+        let emTime = 0.0;
+
+        if (triggers > 0) {
+          pruningGain = 1.0 + 0.85 * triggerRate + 1.35 * (sumExcess / totalWindows);
+          prepOverhead = esOverheadFrac * triggerRate * baseShorTime;
+          emTime = (baseShorTime / pruningGain) + prepOverhead;
+        } else {
+          // Pure Shor fallback when 0 windows trigger + tiny pass-through check overhead
+          prepOverhead = (esOverheadFrac * 0.125) * baseShorTime;
+          emTime = baseShorTime + prepOverhead;
+        }
+
+        // Break-even Shor penalty (%) where shorAdjustedTime === emTime
+        const breakEvenPenaltyPct = Math.max(0, ((emTime / baseShorTime) - 1) * 100);
+        const ratio = shorAdjustedTime / emTime;
+        const timeDiff = shorAdjustedTime - emTime;
+
+        let winner = "tie";
+        if (Math.abs(timeDiff) < 0.005) {
+          winner = "tie";
+        } else if (emTime < shorAdjustedTime) {
+          winner = "es";
+        } else {
+          winner = "shor";
+        }
+
+        results.push({
+          def,
+          bitEntropy: cached.bitEntropy,
+          lag1: cached.lag1,
+          triggers,
+          totalWindows,
+          triggerRate,
+          pruningGain,
+          prepOverhead,
+          baseShorTime,
+          shorAdjustedTime,
+          emTime,
+          ratio,
+          timeDiff,
+          breakEvenPenaltyPct,
+          winner
+        });
+      }
+
+      return results;
+    }
+
+    /**
+     * Renders the entire UI from current state.
+     */
+    function renderDashboard() {
+      const variant = SHOR_VARIANTS[appState.variantId];
+
+      // Update badges & variant strip
+      const multDisplay = (1 + appState.shorPenaltyPct / 100).toFixed(2);
+      document.getElementById("tagShorPenalty").textContent =
+        `+${appState.shorPenaltyPct.toFixed(0)}% (${multDisplay}×)`;
+      document.getElementById("tagEsOverhead").textContent =
+        `${appState.esOverheadPct.toFixed(1)}%`;
+      document.getElementById("tagNAndTau").textContent =
+        `n = ${appState.n} | τ = ${appState.tau.toFixed(2)}`;
+      document.getElementById("tagVariantFactor").textContent =
+        `${variant.factor.toFixed(2)}× Base`;
+
+      document.getElementById("vQubits").textContent = variant.qubits;
+      document.getElementById("vDepth").textContent = variant.depth;
+      document.getElementById("vFactor").textContent = `${variant.factor.toFixed(2)}×`;
+
+      const results = evaluateSweepWithPenalties();
+      const activeRes = results.find(item => item.def.id === appState.selectedRngId) || results[results.length - 1];
+
+      // Update Verdict Banner
+      const banner = document.getElementById("verdictBanner");
+      const headline = document.getElementById("verdictHeadline");
+      const detail = document.getElementById("verdictDetail");
+      const ratioEl = document.getElementById("verdictRatio");
+      const savedEl = document.getElementById("verdictSaved");
+      const breakEvenEl = document.getElementById("verdictBreakEven");
+
+      banner.classList.remove("shor-wins", "tie-state");
+
+      if (activeRes.winner === "es") {
+        headline.textContent = `EmeraldShore Wins on ${activeRes.def.name} (${activeRes.ratio.toFixed(2)}× Faster)`;
+        detail.textContent = `EmeraldShore finishes in ${activeRes.emTime.toFixed(2)} s vs. ${variant.shortName} Shor’s ${activeRes.shorAdjustedTime.toFixed(2)} s (+${appState.shorPenaltyPct}% penalty). Shor would need ≤ +${activeRes.breakEvenPenaltyPct.toFixed(1)}% penalty to tie.`;
+        ratioEl.textContent = `${activeRes.ratio.toFixed(2)}×`;
+        ratioEl.className = "v-metric-num";
+        savedEl.textContent = `+${activeRes.timeDiff.toFixed(2)} s`;
+      } else if (activeRes.winner === "shor") {
+        banner.classList.add("shor-wins");
+        const shorAdvantage = (activeRes.emTime / activeRes.shorAdjustedTime).toFixed(2);
+        headline.textContent = `${variant.name} Wins on ${activeRes.def.name} (${shorAdvantage}× Faster)`;
+        detail.textContent = `With +${appState.shorPenaltyPct}% Shor penalty and ${appState.esOverheadPct}% gate overhead, Shor finishes in ${activeRes.shorAdjustedTime.toFixed(2)} s vs. EmeraldShore’s ${activeRes.emTime.toFixed(2)} s. Raise Shor penalty above +${activeRes.breakEvenPenaltyPct.toFixed(1)}% for EmeraldShore to win.`;
+        ratioEl.textContent = `${activeRes.ratio.toFixed(2)}×`;
+        ratioEl.className = "v-metric-num cyan";
+        savedEl.textContent = `${activeRes.timeDiff.toFixed(2)} s`;
+      } else {
+        banner.classList.add("tie-state");
+        headline.textContent = `Exact Tie on ${activeRes.def.name} (1.00× Parity)`;
+        detail.textContent = `Both algorithms complete in ${activeRes.emTime.toFixed(2)} s under your exact penalty and threshold settings.`;
+        ratioEl.textContent = "1.00×";
+        ratioEl.className = "v-metric-num";
+        savedEl.textContent = "0.00 s";
+      }
+
+      breakEvenEl.textContent = `+${activeRes.breakEvenPenaltyPct.toFixed(1)}%`;
+
+      // Update Side-by-Side Cards
+      const maxTime = Math.max(activeRes.shorAdjustedTime, activeRes.emTime, 0.01);
+      document.getElementById("shorCardTitle").textContent = `Shor’s Algorithm (${variant.shortName})`;
+      document.getElementById("shorCardSub").textContent =
+        `Static Uniform H⊗2n • +${appState.shorPenaltyPct}% Custom Penalty`;
+      document.getElementById("shorCardTime").textContent = `${activeRes.shorAdjustedTime.toFixed(2)} s`;
+      document.getElementById("shorCardBar").style.width = `${(activeRes.shorAdjustedTime / maxTime) * 100}%`;
+      document.getElementById("shorFormulaBox").textContent =
+        `Base (${variant.shortName}, n=${appState.n}): ${activeRes.baseShorTime.toFixed(4)} s × (1 + ${(appState.shorPenaltyPct / 100).toFixed(2)}) = ${activeRes.shorAdjustedTime.toFixed(4)} s`;
+
+      document.getElementById("esCardTitle").textContent = `EmeraldShore (${activeRes.def.name})`;
+      document.getElementById("esCardSub").textContent =
+        `Per-Point Gating: ${activeRes.triggers}/${activeRes.totalWindows} windows triggered (${(activeRes.triggerRate * 100).toFixed(0)}%)`;
+      document.getElementById("esCardTime").textContent = `${activeRes.emTime.toFixed(2)} s`;
+      document.getElementById("esCardBar").style.width = `${(activeRes.emTime / maxTime) * 100}%`;
+
+      if (activeRes.triggers > 0) {
+        document.getElementById("esFormulaBox").textContent =
+          `(${activeRes.baseShorTime.toFixed(4)} s / ${activeRes.pruningGain.toFixed(4)} gain) + ${activeRes.prepOverhead.toFixed(4)} s prep = ${activeRes.emTime.toFixed(4)} s`;
+      } else {
+        document.getElementById("esFormulaBox").textContent =
+          `0 triggers (ΔH < ${appState.tau.toFixed(2)}): ${activeRes.baseShorTime.toFixed(4)} s + ${activeRes.prepOverhead.toFixed(4)} s fallback check = ${activeRes.emTime.toFixed(4)} s`;
+      }
+
+      // Render 6-PRNG Table
+      const tbody = document.getElementById("sweepTableBody");
+      tbody.innerHTML = "";
+
+      for (let i = 0; i < results.length; i++) {
+        const row = results[i];
+        const tr = document.createElement("tr");
+        if (row.def.id === appState.selectedRngId) {
+          tr.className = "selected-row";
+        }
+
+        const rowMax = Math.max(row.shorAdjustedTime, row.emTime, 0.01);
+        const shorPct = (row.shorAdjustedTime / rowMax) * 100;
+        const esPct = (row.emTime / rowMax) * 100;
+
+        let badgeHtml = `<span class="winner-pill tie">TIE</span>`;
+        if (row.winner === "es") {
+          badgeHtml = `<span class="winner-pill es">EMERALDSHORE</span>`;
+        } else if (row.winner === "shor") {
+          badgeHtml = `<span class="winner-pill shor">SHOR</span>`;
+        }
+
+        tr.innerHTML = `
+          <td class="rng-col">
+            <div class="rng-title">${row.def.tier} — ${row.def.name}</div>
+            <div class="rng-desc">${row.def.desc}</div>
+          </td>
+          <td>${row.bitEntropy.toFixed(4)} bits</td>
+          <td>${row.lag1.toFixed(4)}</td>
+          <td>${(row.triggerRate * 100).toFixed(1)}% (${row.triggers}/${row.totalWindows})</td>
+          <td style="color: var(--cyan-bright); font-weight: 600;">${row.shorAdjustedTime.toFixed(2)} s</td>
+          <td style="color: var(--purple-bright); font-weight: 600;">${row.emTime.toFixed(2)} s</td>
+          <td>
+            <div class="mini-bars">
+              <div class="mini-bar-row">
+                <div class="mini-track"><div class="bar-fill-shor" style="width:${shorPct}%;"></div></div>
+              </div>
+              <div class="mini-bar-row">
+                <div class="mini-track"><div class="bar-fill-es" style="width:${esPct}%;"></div></div>
+              </div>
+            </div>
+          </td>
+          <td style="font-weight: 700;">${row.ratio.toFixed(2)}×</td>
+          <td>${badgeHtml}</td>
+        `;
+
+        tr.addEventListener("click", () => {
+          appState.selectedRngId = row.def.id;
+          renderDashboard();
+        });
+
+        tbody.appendChild(tr);
+      }
+
+      // Render Shor Variants Reference Cards
+      const vGrid = document.getElementById("variantsReferenceGrid");
+      vGrid.innerHTML = "";
+      Object.values(SHOR_VARIANTS).forEach(v => {
+        const div = document.createElement("div");
+        div.className = "variant-item" + (v.id === appState.variantId ? " active" : "");
+        div.innerHTML = `
+          <h4>${v.name}</h4>
+          <p>${v.summary}</p>
+          <div class="variant-meta">${v.qubits} • ${v.factor.toFixed(2)}× baseline</div>
+        `;
+        div.style.cursor = "pointer";
+        div.addEventListener("click", () => {
+          appState.variantId = v.id;
+          document.getElementById("selectShorVariant").value = v.id;
+          renderDashboard();
+        });
+        vGrid.appendChild(div);
+      });
+    }
+
+    /**
+     * Wire up interactive controls with safe input parsing.
+     */
+    function bindControls() {
+      const sliderShorPenalty = document.getElementById("sliderShorPenalty");
+      const numShorPenalty = document.getElementById("numShorPenalty");
+
+      sliderShorPenalty.addEventListener("input", () => {
+        appState.shorPenaltyPct = parseFloat(sliderShorPenalty.value) || 0;
+        numShorPenalty.value = appState.shorPenaltyPct;
+        renderDashboard();
+      });
+      numShorPenalty.addEventListener("input", () => {
+        const val = Math.max(0, Math.min(500, parseFloat(numShorPenalty.value) || 0));
+        appState.shorPenaltyPct = val;
+        sliderShorPenalty.value = Math.min(250, val);
+        renderDashboard();
+      });
+
+      const sliderEsOverhead = document.getElementById("sliderEsOverhead");
+      const numEsOverhead = document.getElementById("numEsOverhead");
+
+      sliderEsOverhead.addEventListener("input", () => {
+        appState.esOverheadPct = parseFloat(sliderEsOverhead.value) || 0;
+        numEsOverhead.value = appState.esOverheadPct;
+        renderDashboard();
+      });
+      numEsOverhead.addEventListener("input", () => {
+        const val = Math.max(0, Math.min(300, parseFloat(numEsOverhead.value) || 0));
+        appState.esOverheadPct = val;
+        sliderEsOverhead.value = Math.min(150, val);
+        renderDashboard();
+      });
+
+      const sliderN = document.getElementById("sliderN");
+      const numN = document.getElementById("numN");
+
+      sliderN.addEventListener("input", () => {
+        appState.n = parseInt(sliderN.value, 10) || 32;
+        numN.value = appState.n;
+        renderDashboard();
+      });
+      numN.addEventListener("input", () => {
+        const val = Math.max(16, Math.min(8192, parseInt(numN.value, 10) || 32));
+        appState.n = val;
+        sliderN.value = Math.min(5000, val);
+        renderDashboard();
+      });
+
+      const sliderTau = document.getElementById("sliderTau");
+      const numTau = document.getElementById("numTau");
+
+      sliderTau.addEventListener("input", () => {
+        appState.tau = parseFloat(sliderTau.value) || 0.46;
+        numTau.value = appState.tau.toFixed(2);
+        renderDashboard();
+      });
+      numTau.addEventListener("input", () => {
+        const val = Math.max(0.05, Math.min(0.99, parseFloat(numTau.value) || 0.46));
+        appState.tau = val;
+        sliderTau.value = Math.min(0.90, Math.max(0.10, val));
+        renderDashboard();
+      });
+
+      document.getElementById("selectShorVariant").addEventListener("change", (e) => {
+        appState.variantId = e.target.value;
+        renderDashboard();
+      });
+
+      // Preset chips for Shor Penalty
+      document.querySelectorAll("[data-penalty]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const p = parseFloat(btn.getAttribute("data-penalty")) || 0;
+          appState.shorPenaltyPct = p;
+          sliderShorPenalty.value = Math.min(250, p);
+          numShorPenalty.value = p;
+          renderDashboard();
+        });
+      });
+
+      // Preset chips for EmeraldShore Overhead
+      document.querySelectorAll("[data-overhead]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const o = parseFloat(btn.getAttribute("data-overhead")) || 0;
+          appState.esOverheadPct = o;
+          sliderEsOverhead.value = Math.min(150, o);
+          numEsOverhead.value = o;
+          renderDashboard();
+        });
+      });
+
+      // Re-run 600-sample sweep with fresh PRNG stream seed
+      document.getElementById("btnRunSweep").addEventListener("click", () => {
+        appState.seedCounter = (appState.seedCounter + 7919) >>> 0;
+        generateAllSweepSamples();
+        renderDashboard();
+      });
+
+      // Reset all inputs to defaults
+      document.getElementById("btnResetDefaults").addEventListener("click", () => {
+        appState.shorPenaltyPct = 0;
+        appState.esOverheadPct = 4.0;
+        appState.n = 32;
+        appState.tau = 0.46;
+        appState.variantId = "standard1994";
+        appState.selectedRngId = "chacha20";
+        appState.seedCounter = 1337;
+
+        sliderShorPenalty.value = 0;
+        numShorPenalty.value = 0;
+        sliderEsOverhead.value = 4.0;
+        numEsOverhead.value = 4.0;
+        sliderN.value = 32;
+        numN.value = 32;
+        sliderTau.value = 0.46;
+        numTau.value = "0.46";
+        document.getElementById("selectShorVariant").value = "standard1994";
+
+        generateAllSweepSamples();
+        renderDashboard();
+      });
+    }
+
+    window.addEventListener("load", () => {
+      try {
+        bindControls();
+        generateAllSweepSamples();
+        renderDashboard();
+      } catch (err) {
+        console.error("Initialization error:", err);
+      }
+    });
+  </script>
+</body>
+</html>
