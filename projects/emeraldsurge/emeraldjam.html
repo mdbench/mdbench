@@ -1,0 +1,1235 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EmeraldJam: 10Hz Sub-Bass Transceiver &amp; Optical Telemetry Analog</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            canopy: {
+              950: '#070d0c',
+              900: '#0c1614',
+              800: '#132320',
+              700: '#1b332e',
+              600: '#264740',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0c1614; }
+    ::-webkit-scrollbar-thumb { background: #264740; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #346158; }
+    .glow-emerald { box-shadow: 0 0 20px rgba(16, 185, 129, 0.15); }
+    .glow-amber { box-shadow: 0 0 20px rgba(245, 158, 11, 0.15); }
+  </style>
+</head>
+<body class="bg-canopy-950 text-slate-100 font-sans min-h-screen antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- Top Navigation & Status Header -->
+  <header class="border-b border-canopy-700/70 bg-canopy-900/90 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500/20 to-amber-500/20 border border-emerald-500/40 flex items-center justify-center shadow-inner">
+          <svg class="w-6 h-6 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 12h3l2-6 4 12 3-9 2 3h6" />
+            <circle cx="19" cy="12" r="2" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">EmeraldJam</h1>
+            <span class="text-[11px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">EmeraldSurge • 10Hz Sub-Bass Testbed</span>
+          </div>
+          <p class="text-xs text-slate-400">Self-Contained 10Hz Sequential Sub-Bass Steganography &amp; Optical Telemetry Isolation Analog</p>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <nav class="flex bg-canopy-950 p-1 rounded-xl border border-canopy-700/80">
+          <button id="tab-transceiver" onclick="switchTab('transceiver')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-canopy-800 text-emerald-300 shadow-sm transition">
+            MP3 Embed &amp; Extract
+          </button>
+          <button id="tab-codebook" onclick="switchTab('codebook')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-400 hover:text-slate-200 transition">
+            10Hz Harmonic Atlas
+          </button>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <!-- MAIN VIEW 1: MP3 EMBEDDER & CONTINUOUS EXTRACTOR -->
+  <main id="view-transceiver" class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Top Carrier Track & Parameters Bar -->
+    <section class="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <!-- Host MP3 Selector -->
+      <div class="md:col-span-2 bg-canopy-900 border border-canopy-700/70 rounded-2xl p-4 flex flex-col justify-between gap-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Clean Host Audio Track (Carrier Bed)</span>
+          <span id="host-status" class="text-[11px] font-mono px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">Checking local folder...</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="flex-1 min-w-[200px] cursor-pointer flex items-center justify-between px-3 py-2 rounded-xl bg-canopy-950 border border-canopy-700 hover:border-emerald-500/50 transition text-xs">
+            <span id="host-filename" class="font-mono text-slate-200 truncate">kulakovka-drum-and-bass-277921.mp3</span>
+            <span class="ml-2 px-2 py-0.5 rounded bg-canopy-800 text-emerald-300 font-semibold shrink-0">Browse MP3</span>
+            <input type="file" id="mp3-file-input" accept="audio/*" class="hidden" onchange="handleMp3Upload(event)" />
+          </label>
+          <button type="button" onclick="tryAutoLoadLocalMp3()" class="px-3 py-2 rounded-xl bg-canopy-800 hover:bg-canopy-700 text-xs font-medium text-slate-200 border border-canopy-600 transition">
+            Reload Local
+          </button>
+        </div>
+      </div>
+
+      <!-- Embed Depth & Carrier Band -->
+      <div class="bg-canopy-900 border border-canopy-700/70 rounded-2xl p-4 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Sub-Bass Mix Depth</span>
+          <span id="depth-label" class="text-xs font-mono text-amber-400 font-bold">38%</span>
+        </div>
+        <input id="embed-depth" type="range" min="15" max="75" value="38" oninput="updateDepthUI()" class="w-full accent-emerald-400 cursor-pointer my-1" />
+        <p class="text-[11px] text-slate-400 font-mono">65–155 Hz Orthogonal 10Hz Grid</p>
+      </div>
+
+      <!-- 10Hz Frame Metrics -->
+      <div class="bg-canopy-900 border border-canopy-700/70 rounded-2xl p-4 flex flex-col justify-between">
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">10Hz Packet Frame</span>
+        <div class="my-1 flex items-baseline gap-2">
+          <span id="metric-period" class="text-2xl font-bold font-mono text-emerald-400">100 ms</span>
+          <span id="metric-harmonics" class="text-xs text-amber-300 font-mono">10.0 Hz Baud</span>
+        </div>
+        <p id="metric-tokens" class="text-xs text-slate-400 font-mono">0 chars → 0 frames (0.0s)</p>
+      </div>
+    </section>
+
+    <!-- Main Two-Column Embedder & Extractor -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- LEFT: STRING-TO-10HZ WAVEFORM GENERATOR & MP3 MIXER (6 cols) -->
+      <section class="lg:col-span-6 bg-canopy-900 border border-canopy-700/70 rounded-2xl p-5 flex flex-col justify-between space-y-5 glow-amber">
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+              <h2 class="text-base font-semibold text-white">1. Sequential 10Hz Packet Encoder</h2>
+            </div>
+            <button type="button" onclick="loadSampleString()" class="text-xs px-2.5 py-1 rounded-lg bg-canopy-800 hover:bg-canopy-700 text-amber-300 border border-amber-500/30 transition">
+              Reset Sample Text
+            </button>
+          </div>
+
+          <!-- Input String -->
+          <div>
+            <label for="tx-input" class="sr-only">Text string to convert into sequential 10Hz frames</label>
+            <textarea
+              id="tx-input"
+              rows="3"
+              oninput="handleStringChange()"
+              onkeyup="handleStringChange()"
+              onchange="handleStringChange()"
+              autocomplete="off"
+              autocorrect="off"
+              spellcheck="false"
+              placeholder="Type or paste any text string to serialize into 100ms (10Hz) sub-bass frames..."
+              class="w-full rounded-xl bg-canopy-950 border border-canopy-700 focus:border-amber-400 focus:ring-1 focus:ring-amber-400/50 text-slate-100 p-3 text-sm leading-relaxed outline-none transition resize-y font-sans select-text"
+            >The data from this sensor is good. We can send it to you right now inside the track!</textarea>
+          </div>
+
+          <!-- Live 10Hz (100ms) Packet Waveform Preview Canvas -->
+          <div class="bg-canopy-950 border border-canopy-800 rounded-xl p-3 space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-slate-300">Serialized 10Hz Frame Train (Sync + Length + Tokens + CRC)</span>
+              <span id="wave-signature-id" class="font-mono text-[11px] text-amber-300">CRC #00</span>
+            </div>
+            <div class="w-full h-28 relative rounded-lg overflow-hidden bg-canopy-900/60 border border-canopy-800/80">
+              <canvas id="string-wave-canvas" class="w-full h-full block"></canvas>
+            </div>
+            <div id="token-inspector" class="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto pt-1"></div>
+          </div>
+        </div>
+
+        <!-- Mix, Play & Export Controls -->
+        <div class="space-y-3 pt-2 border-t border-canopy-800">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <button id="btn-mix-play" type="button" onclick="embedAndPlay(false)" class="flex items-center justify-center gap-1.5 px-3 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-canopy-950 font-semibold text-xs sm:text-sm shadow-lg shadow-amber-500/10 transition active:scale-[0.99]">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <polygon points="5 3 19 12 5 21 5 3"></polygon>
+              </svg>
+              <span>Play Mixed Track</span>
+            </button>
+
+            <button id="btn-mix-extract" type="button" onclick="embedAndPlay(true)" class="flex items-center justify-center gap-1.5 px-3 py-3 rounded-xl bg-canopy-800 hover:bg-canopy-700 text-emerald-300 border border-emerald-500/40 font-semibold text-xs sm:text-sm transition active:scale-[0.99]">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 2v20M2 12h20" />
+              </svg>
+              <span>Embed &amp; Extract</span>
+            </button>
+
+            <button id="btn-download-wav" type="button" onclick="exportMixedWav()" class="flex items-center justify-center gap-1.5 px-3 py-3 rounded-xl bg-canopy-800 hover:bg-canopy-700 text-slate-200 border border-canopy-600 font-semibold text-xs sm:text-sm transition active:scale-[0.99]">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              <span>Export Audio</span>
+            </button>
+          </div>
+          <div class="flex items-center justify-between text-[11px] text-slate-400">
+            <span id="playback-status">Ready — each Embed writes a self-contained 10Hz packet train.</span>
+            <button type="button" onclick="stopPlayback()" class="text-rose-400 hover:text-rose-300 underline">Stop Audio</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT: REAL-TIME SUB-BASS LAYER EXTRACTOR (6 cols) -->
+      <section class="lg:col-span-6 bg-canopy-900 border border-canopy-700/70 rounded-2xl p-5 flex flex-col justify-between space-y-5 glow-emerald">
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span id="rx-led" class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
+              <h2 class="text-base font-semibold text-white">2. Zero-Memory 10Hz Sub-Bass Extractor</h2>
+            </div>
+            <span id="rx-status-badge" class="text-xs font-mono px-2.5 py-1 rounded-full bg-canopy-950 text-slate-400 border border-canopy-700">
+              IDLE / READY
+            </span>
+          </div>
+
+          <!-- Accumulated Decoded Result Pinned at Top -->
+          <div class="bg-canopy-950 border border-emerald-500/35 rounded-xl p-3.5 space-y-2 shadow-inner">
+            <div class="flex items-center justify-between text-xs">
+              <div class="flex items-center gap-2">
+                <span class="font-semibold text-emerald-300">Decoded Stream (Newest at Top — Never Auto-Clears)</span>
+                <span id="cycle-counter" class="text-[11px] font-mono px-2 py-0.5 rounded bg-canopy-800 text-slate-300 border border-canopy-700">0 packets</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="clearDecoded()" class="text-slate-400 hover:text-slate-200 underline">Clear</button>
+              </div>
+            </div>
+            <div id="rx-output" class="min-h-[5.5rem] max-h-40 overflow-y-auto text-sm text-emerald-100 font-mono leading-relaxed break-words whitespace-pre-wrap"><span class="text-slate-500 italic font-sans">Reconstructed text from exported WAV/MP3 files or live mic packets appears here...</span></div>
+          </div>
+
+          <!-- Sub-Bass Demodulation & Live Input Scope -->
+          <div class="relative rounded-xl overflow-hidden border border-canopy-700 bg-canopy-950">
+            <div class="flex items-center justify-between px-3 py-1.5 bg-canopy-900/90 border-b border-canopy-800 text-[11px] font-mono text-slate-400">
+              <span>LIVE SUB-BASS SPECTRUM (65–155 Hz) &amp; INPUT LEVEL</span>
+              <span id="live-lock-readout" class="text-emerald-400">Input: Idle</span>
+            </div>
+            <div class="w-full h-32 relative">
+              <canvas id="rx-scope-canvas" class="w-full h-full block"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Receiver / File Extractor Controls -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-canopy-800">
+          <button id="btn-mic-toggle" type="button" onclick="toggleMicrophone()" class="flex items-center justify-center gap-1.5 px-3 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs sm:text-sm shadow-lg shadow-emerald-600/15 transition active:scale-[0.99]">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+              <line x1="12" y1="19" x2="12" y2="22"></line>
+            </svg>
+            <span id="btn-mic-label">Live Mic</span>
+          </button>
+
+          <label class="cursor-pointer flex items-center justify-center gap-1.5 px-3 py-3 rounded-xl bg-canopy-800 hover:bg-canopy-700 text-amber-300 border border-amber-500/35 font-semibold text-xs sm:text-sm transition active:scale-[0.99]">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+            </svg>
+            <span>Extract File</span>
+            <input type="file" accept="audio/*" class="hidden" onchange="extractFromUploadedAudio(event)" />
+          </label>
+
+          <button type="button" onclick="copyDecodedText()" class="flex items-center justify-center gap-1.5 px-3 py-3 rounded-xl bg-canopy-800 hover:bg-canopy-700 text-slate-200 border border-canopy-600 font-medium text-xs sm:text-sm transition">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+            <span>Copy Log</span>
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <!-- Dedicated EmeraldSurge Optical Telemetry Analog Explainer -->
+    <section class="bg-canopy-900/80 border border-canopy-700/80 rounded-2xl p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-canopy-800 pb-3">
+        <div class="flex items-center gap-2.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+          <h3 class="text-sm sm:text-base font-semibold text-white">EmeraldSurge Optical Telemetry Analog Explainer</h3>
+        </div>
+        <span class="font-mono text-[11px] px-2.5 py-0.5 rounded-full bg-canopy-950 text-amber-300 border border-amber-500/30">
+          Bench-Scale 10 Hz Isolation Testbed
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs leading-relaxed text-slate-300">
+        <div class="bg-canopy-950/70 border border-canopy-800 rounded-xl p-3.5 space-y-1.5">
+          <h4 class="font-semibold text-emerald-300">1. Why a 10 Hz Sub-Bass Analog?</h4>
+          <p class="text-slate-400">
+            <strong class="text-slate-200">EmeraldJam</strong> serves as an acoustic bench testbed inside the <strong class="text-slate-200">EmeraldSurge</strong> project to validate whether a slow <span class="font-mono text-amber-300">10 Hz (100 ms)</span> data envelope—similar to low-rate telemetry modulated onto a Swarmform laser link aimed at a Mars-orbiting satellite—can be cleanly isolated from a competing high-energy carrier bed.
+          </p>
+        </div>
+
+        <div class="bg-canopy-950/70 border border-canopy-800 rounded-xl p-3.5 space-y-1.5">
+          <h4 class="font-semibold text-amber-300">2. Orthogonal Separation &amp; Blind Sync</h4>
+          <p class="text-slate-400">
+            Ten sub-bass tones spaced at exact <span class="font-mono text-emerald-300">10 Hz</span> intervals (<span class="font-mono text-slate-200">65–155 Hz</span>) remain mathematically orthogonal over each <span class="font-mono text-slate-200">100 ms</span> frame. Combined with a two-frame sync preamble (<span class="font-mono text-amber-300">SYNC_A / SYNC_B</span>) and checksum verification, the receiver locks onto unindexed streams and recovers packets without shared in-memory state.
+          </p>
+        </div>
+
+        <div class="bg-canopy-950/70 border border-canopy-800 rounded-xl p-3.5 space-y-1.5">
+          <h4 class="font-semibold text-slate-200">3. Acoustic vs. Deep-Space Optical Physics</h4>
+          <p class="text-slate-400">
+            While this testbed validates framing, windowing, and carrier-carving isolation, an actual Earth-to-Mars orbital laser link replaces speaker roll-off and audio percussion with <span class="font-mono text-slate-200">3–22 min</span> one-way light time, beam pointing jitter, atmospheric scintillation, and photon shot noise—requiring deeper forward error correction and photon-counting receivers.
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MAIN VIEW 2: 10HZ HARMONIC ATLAS -->
+  <main id="view-codebook" class="hidden max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <div class="bg-canopy-900 border border-canopy-700/70 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div>
+        <h2 class="text-lg font-bold text-white">Orthogonal 10Hz Sub-Bass Codebook (92 Symbols)</h2>
+        <p class="text-xs text-slate-400 mt-0.5">Each compressed token is encoded as a 2-frame (200 ms) base-23 orthogonal tone pair on the 65–155 Hz 10 Hz DFT grid.</p>
+      </div>
+      <div class="flex items-center gap-2 text-xs font-mono">
+        <span class="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30">Tier 1: Words (20)</span>
+        <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Tier 2: Pairs (30)</span>
+        <span class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700">Tier 3: Chars (42)</span>
+      </div>
+    </div>
+
+    <section class="space-y-3">
+      <h3 class="text-sm font-semibold uppercase tracking-wider text-amber-400">Tier 1 — Word Tokens (20)</h3>
+      <div id="codebook-words" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3"></div>
+    </section>
+
+    <section class="space-y-3">
+      <h3 class="text-sm font-semibold uppercase tracking-wider text-emerald-400">Tier 2 — Digraph Tokens (30)</h3>
+      <div id="codebook-digraphs" class="grid grid-cols-3 sm:grid-cols-6 md:grid-cols-10 gap-2.5"></div>
+    </section>
+
+    <section class="space-y-3">
+      <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-300">Tier 3 — Base Character Tokens (42)</h3>
+      <div id="codebook-chars" class="grid grid-cols-4 sm:grid-cols-7 md:grid-cols-10 gap-2"></div>
+    </section>
+  </main>
+
+  <script>
+    /**
+     * ============================================================================
+     * EMERALDJAM (EMERALDSURGE PROJECT): 10HZ ORTHOGONAL SUB-BASS TRANSCEIVER
+     * ============================================================================
+     * Physical & Mathematical Specification:
+     * - Symbol Period: T = 0.100 s (10 Hz symbol rate).
+     * - Orthogonal Frequency Grid: Multiples of 10 Hz offset by 5 Hz:
+     *     Low Band  (5 tones): [65, 75, 85, 95, 105] Hz
+     *     High Band (5 tones): [115, 125, 135, 145, 155] Hz
+     *   Because every tone pair has exact 10 Hz spacing, over T = 0.100 s all 10
+     *   tones are mutually orthogonal (zero inter-bin leakage).
+     * - 5 x 5 = 25 distinct dual-tone symbols per 100 ms frame:
+     *     Symbol 24 (pair [4,4] = 105+155 Hz): SYNC_A preamble frame
+     *     Symbol 23 (pair [4,3] = 105+145 Hz): SYNC_B preamble frame
+     *     Symbols 0..22 (23 base symbols): used in base-23 pairs to address
+     *       up to 23 * 23 = 529 codebook entries (92 used) and packet length.
+     * - Self-Contained Packet Structure (zero in-memory state required):
+     *     [SYNC_A (100ms)] [SYNC_B (100ms)]
+     *     [LEN_HI (100ms)] [LEN_LO (100ms)]
+     *     [TOK_0_HI] [TOK_0_LO] ... [TOK_{N-1}_HI] [TOK_{N-1}_LO]
+     *     [CRC_HI (100ms)] [CRC_LO (100ms)]
+     */
+
+    const DEFAULT_MP3_NAME = 'kulakovka-drum-and-bass-277921.mp3';
+    const FRAME_HZ = 10;
+    const FRAME_SEC = 1 / FRAME_HZ; // 0.100 s per 10 Hz frame
+
+    const LOW_TONES  = [65, 75, 85, 95, 105];
+    const HIGH_TONES = [115, 125, 135, 145, 155];
+    const ALL_TONES  = [...LOW_TONES, ...HIGH_TONES];
+
+    const SYNC_A_SYM = 24; // (low=4 -> 105 Hz, high=4 -> 155 Hz)
+    const SYNC_B_SYM = 23; // (low=4 -> 105 Hz, high=3 -> 145 Hz)
+    const DATA_RADIX = 23; // Symbols 0..22 carry payload data (23^2 = 529 capacity)
+
+    const TIER1_WORDS = [
+      'the', 'and', 'you', 'that', 'for',
+      'are', 'with', 'this', 'have', 'from',
+      'data', 'hello', 'yes', 'no', 'now',
+      'here', 'what', 'can', 'will', 'good'
+    ];
+
+    const TIER2_DIGRAPHS = [
+      'th', 'he', 'in', 'er', 'an', 're', 'on', 'at', 'en', 'nd',
+      'ti', 'es', 'or', 'te', 'of', 'ed', 'is', 'it', 'al', 'ar',
+      'st', 'to', 'nt', 'ng', 'se', 'ha', 'as', 'ou', 'io', 'le'
+    ];
+
+    const TIER3_CHARS = [
+      'a','b','c','d','e','f','g','h','i','j','k','l','m',
+      'n','o','p','q','r','s','t','u','v','w','x','y','z',
+      '0','1','2','3','4','5','6','7','8','9',
+      ' ', '.', ',', '?', '!', '-'
+    ];
+
+    const CODEBOOK = (() => {
+      const items = [
+        ...TIER1_WORDS.map(t => ({ token: t, display: t.toUpperCase(), tier: 'word' })),
+        ...TIER2_DIGRAPHS.map(t => ({ token: t, display: t, tier: 'digraph' })),
+        ...TIER3_CHARS.map(t => ({ token: t, display: t === ' ' ? '␣' : t, tier: 'char' }))
+      ];
+      return items.map((item, idx) => {
+        const hi = Math.floor(idx / DATA_RADIX);
+        const lo = idx % DATA_RADIX;
+        const f1 = `${LOW_TONES[Math.floor(hi / 5)]}+${HIGH_TONES[hi % 5]}`;
+        const f2 = `${LOW_TONES[Math.floor(lo / 5)]}+${HIGH_TONES[lo % 5]}`;
+        return { ...item, id: idx, hi, lo, tonePairDesc: `${f1} → ${f2} Hz` };
+      });
+    })();
+
+    const WORD_MAP = new Map(CODEBOOK.filter(x => x.tier === 'word').map(x => [x.token, x]));
+    const DIGRAPH_MAP = new Map(CODEBOOK.filter(x => x.tier === 'digraph').map(x => [x.token, x]));
+    const CHAR_MAP = new Map(CODEBOOK.filter(x => x.tier === 'char').map(x => [x.token, x]));
+
+    // Audio & UI state (note: decoder NEVER reads from encoder variables!)
+    let audioCtx = null;
+    let cleanHostAudioBuffer = null;
+    let hostFileName = DEFAULT_MP3_NAME;
+    let activeSourceNode = null;
+    let analyserNode = null;
+    let micStream = null;
+    let isListening = false;
+    let rxAnimId = null;
+
+    // Accumulated decoded log (persists across runs, newest at top)
+    let accumulatedLog = [];
+    let totalPacketsCaptured = 0;
+
+    // --- 1. STRING TOKENIZATION & 10HZ PACKET SERIALIZATION ---
+    function tokenizeString(rawText) {
+      const clean = rawText
+        .toLowerCase()
+        .replace(/[^a-z0-9 .,?!-]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      const tokens = [];
+      let i = 0;
+      while (i < clean.length) {
+        let matched = false;
+        const prevBound = (i === 0 || /[^a-z]/.test(clean[i - 1]));
+        if (prevBound && /[a-z]/.test(clean[i])) {
+          let endW = i;
+          while (endW < clean.length && /[a-z]/.test(clean[endW])) endW++;
+          const cand = clean.slice(i, endW);
+          if (WORD_MAP.has(cand)) {
+            tokens.push(WORD_MAP.get(cand));
+            i = endW;
+            matched = true;
+          }
+        }
+        if (!matched && i + 1 < clean.length) {
+          const pair = clean.slice(i, i + 2);
+          if (DIGRAPH_MAP.has(pair)) {
+            tokens.push(DIGRAPH_MAP.get(pair));
+            i += 2;
+            matched = true;
+          }
+        }
+        if (!matched) {
+          tokens.push(CHAR_MAP.get(clean[i]) || CHAR_MAP.get(' '));
+          i += 1;
+        }
+      }
+      return { clean, tokens };
+    }
+
+    function buildPacketFrames(rawText) {
+      const { clean, tokens } = tokenizeString(rawText);
+      const maxTokens = Math.min(tokens.length, DATA_RADIX * DATA_RADIX - 1);
+      const clipped = tokens.slice(0, maxTokens);
+
+      const frames = [SYNC_A_SYM, SYNC_B_SYM];
+      // 2-frame length header (base-23)
+      frames.push(Math.floor(clipped.length / DATA_RADIX), clipped.length % DATA_RADIX);
+
+      let checksum = clipped.length * 7 + 13;
+      clipped.forEach((tok, idx) => {
+        frames.push(tok.hi, tok.lo);
+        checksum = (checksum + (tok.id + 1) * (idx + 3)) % (DATA_RADIX * DATA_RADIX);
+      });
+
+      // 2-frame CRC footer (base-23)
+      frames.push(Math.floor(checksum / DATA_RADIX), checksum % DATA_RADIX);
+      const crcHex = checksum.toString(16).toUpperCase().padStart(3, '0');
+      return { clean, tokens: clipped, frames, crcHex };
+    }
+
+    function symbolToTonePair(sym) {
+      const li = Math.floor(sym / 5);
+      const hi = sym % 5;
+      return [LOW_TONES[li], HIGH_TONES[hi]];
+    }
+
+    function ensureAudioContext() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AC();
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+
+    // --- 2. LOAD CLEAN HOST AUDIO ---
+    async function tryAutoLoadLocalMp3() {
+      const statusEl = document.getElementById('host-status');
+      statusEl.textContent = 'Loading local MP3...';
+      try {
+        const resp = await fetch(DEFAULT_MP3_NAME);
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const arrayBuf = await resp.arrayBuffer();
+        const ctx = ensureAudioContext();
+        cleanHostAudioBuffer = await ctx.decodeAudioData(arrayBuf);
+        hostFileName = DEFAULT_MP3_NAME;
+        document.getElementById('host-filename').textContent = hostFileName;
+        statusEl.textContent = `Clean Host (${cleanHostAudioBuffer.duration.toFixed(1)}s)`;
+        statusEl.className = 'text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/35';
+        showToast(`EmeraldJam loaded clean host ${DEFAULT_MP3_NAME}.`, 'success');
+      } catch (err) {
+        buildFallbackGrooveBed();
+        statusEl.textContent = 'Clean Synth Bed (or Browse MP3)';
+        statusEl.className = 'text-[11px] font-mono px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30';
+      }
+    }
+
+    function buildFallbackGrooveBed() {
+      const ctx = ensureAudioContext();
+      const sr = ctx.sampleRate;
+      const len = sr * 14;
+      const buf = ctx.createBuffer(2, len, sr);
+      for (let ch = 0; ch < 2; ch++) {
+        const data = buf.getChannelData(ch);
+        for (let i = 0; i < len; i++) {
+          const t = i / sr;
+          const beat = (t * 2.5) % 1;
+          // High/mid percussion & synth (> 260 Hz) leaving 65–155 Hz clean for sub-bass packet
+          const hat = (Math.random() * 2 - 1) * Math.exp(-((t * 10) % 1) * 20) * 0.04;
+          const chord = Math.sin(2 * Math.PI * 330 * t) * Math.exp(-beat * 5) * 0.06 +
+                        Math.sin(2 * Math.PI * 495 * t) * Math.exp(-beat * 6) * 0.04;
+          data[i] = hat + chord;
+        }
+      }
+      cleanHostAudioBuffer = buf;
+    }
+
+    async function handleMp3Upload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      try {
+        const arrayBuf = await file.arrayBuffer();
+        const ctx = ensureAudioContext();
+        cleanHostAudioBuffer = await ctx.decodeAudioData(arrayBuf);
+        hostFileName = file.name;
+        document.getElementById('host-filename').textContent = hostFileName;
+        const statusEl = document.getElementById('host-status');
+        statusEl.textContent = `Clean Host (${cleanHostAudioBuffer.duration.toFixed(1)}s)`;
+        statusEl.className = 'text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/35';
+        showToast(`EmeraldJam loaded clean host "${file.name}".`, 'success');
+      } catch (err) {
+        showToast('Could not decode audio file: ' + err.message, 'warn');
+      }
+    }
+
+    // --- 3. CLEAN-SLATE WIPE & SEQUENTIAL 10HZ PACKET EMBEDDER ---
+    function buildFreshEmbeddedBuffer() {
+      stopPlayback();
+      const ctx = ensureAudioContext();
+      if (!cleanHostAudioBuffer) buildFallbackGrooveBed();
+
+      const text = document.getElementById('tx-input').value;
+      const pkt = buildPacketFrames(text);
+      const depth = Number(document.getElementById('embed-depth').value) / 100;
+
+      const sr = cleanHostAudioBuffer.sampleRate;
+      const frameSamples = Math.round(sr * FRAME_SEC);
+      const packetSamples = pkt.frames.length * frameSamples;
+
+      // Ensure buffer is at least long enough for 1 full packet + 200 ms lead-in
+      const leadInSamples = Math.round(sr * 0.20);
+      const totalLength = Math.max(cleanHostAudioBuffer.length, leadInSamples + packetSamples + frameSamples * 2);
+      const numChannels = cleanHostAudioBuffer.numberOfChannels;
+      const freshMixed = ctx.createBuffer(numChannels, totalLength, sr);
+
+      // Synthesize one complete sequential 10Hz packet waveform
+      const packetWave = new Float32Array(packetSamples);
+      const fadeLen = Math.round(sr * 0.006); // 6 ms raised-cosine edge smoothing
+      for (let f = 0; f < pkt.frames.length; f++) {
+        const [fLow, fHigh] = symbolToTonePair(pkt.frames[f]);
+        const base = f * frameSamples;
+        for (let n = 0; n < frameSamples; n++) {
+          let win = 1.0;
+          if (n < fadeLen) win = 0.5 * (1 - Math.cos(Math.PI * n / fadeLen));
+          else if (n >= frameSamples - fadeLen) win = 0.5 * (1 - Math.cos(Math.PI * (frameSamples - 1 - n) / fadeLen));
+          const t = n / sr;
+          packetWave[base + n] = win * 0.5 * (Math.sin(2 * Math.PI * fLow * t) + Math.sin(2 * Math.PI * fHigh * t));
+        }
+      }
+
+      // 1-pole RC high-pass filter above 175 Hz on the host music bed so host bass doesn't drown out 65–155 Hz data
+      const rc = 1 / (2 * Math.PI * 175);
+      const dt = 1 / sr;
+      const alpha = rc / (rc + dt);
+
+      for (let ch = 0; ch < numChannels; ch++) {
+        const cleanSrc = cleanHostAudioBuffer.getChannelData(ch % cleanHostAudioBuffer.numberOfChannels);
+        const dstData = freshMixed.getChannelData(ch);
+        let prevIn = 0;
+        let prevOut = 0;
+
+        for (let i = 0; i < totalLength; i++) {
+          const rawMusic = i < cleanSrc.length ? cleanSrc[i] : 0;
+          const hpMusic = alpha * (prevOut + rawMusic - prevIn);
+          prevIn = rawMusic;
+          prevOut = hpMusic;
+
+          const musicBed = (hpMusic * 0.85 + rawMusic * 0.15) * (1 - depth * 0.30);
+          let dataSig = 0;
+          if (i >= leadInSamples) {
+            const pIdx = (i - leadInSamples) % (packetSamples + frameSamples * 2);
+            if (pIdx < packetSamples) {
+              dataSig = packetWave[pIdx] * depth * 0.85;
+            }
+          }
+          dstData[i] = Math.max(-0.98, Math.min(0.98, musicBed + dataSig));
+        }
+      }
+
+      return { mixed: freshMixed, pkt };
+    }
+
+    function stopPlayback() {
+      if (activeSourceNode) {
+        try {
+          activeSourceNode.onended = null;
+          activeSourceNode.stop();
+        } catch (_) {}
+        try { activeSourceNode.disconnect(); } catch (_) {}
+        activeSourceNode = null;
+      }
+      document.getElementById('playback-status').textContent = 'Playback stopped.';
+    }
+
+    function embedAndPlay(alsoExtractDirect) {
+      const ctx = ensureAudioContext();
+      const { mixed, pkt } = buildFreshEmbeddedBuffer();
+
+      const src = ctx.createBufferSource();
+      src.buffer = mixed;
+      src.connect(ctx.destination);
+      src.start();
+      activeSourceNode = src;
+
+      document.getElementById('playback-status').textContent =
+        `Playing fresh ${hostFileName} (${pkt.frames.length} x 10Hz frames, CRC #${pkt.crcHex})`;
+
+      if (alsoExtractDirect) {
+        const extracted = decodePacketsFromAudioBuffer(mixed);
+        if (extracted.length > 0) {
+          extracted.forEach(item => appendDecodedResult(`[Stream] ${item.text}`, 1));
+          showToast(`EmeraldJam demodulated ${extracted.length} packet(s) directly from audio samples.`, 'success');
+        } else {
+          showToast('No valid packet CRC found in stream.', 'warn');
+        }
+      }
+
+      src.onended = () => {
+        if (activeSourceNode === src) activeSourceNode = null;
+        document.getElementById('playback-status').textContent = 'Playback finished.';
+      };
+    }
+
+    function exportMixedWav() {
+      const { mixed, pkt } = buildFreshEmbeddedBuffer();
+      const wavBlob = audioBufferToWavBlob(mixed);
+      const url = URL.createObjectURL(wavBlob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `emeraldjam-10hz-crc${pkt.crcHex}.wav`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      showToast(`Exported emeraldjam-10hz-crc${pkt.crcHex}.wav (${mixed.duration.toFixed(1)}s). Reload page & Extract File to verify!`, 'success');
+    }
+
+    function audioBufferToWavBlob(buffer) {
+      const numCh = buffer.numberOfChannels;
+      const sr = buffer.sampleRate;
+      const len = buffer.length;
+      const bytesPerSample = 2;
+      const blockAlign = numCh * bytesPerSample;
+      const dataSize = len * blockAlign;
+      const out = new ArrayBuffer(44 + dataSize);
+      const view = new DataView(out);
+
+      const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + dataSize, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, numCh, true);
+      view.setUint32(24, sr, true);
+      view.setUint32(28, sr * blockAlign, true);
+      view.setUint16(32, blockAlign, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, 'data');
+      view.setUint32(40, dataSize, true);
+
+      const channels = [];
+      for (let c = 0; c < numCh; c++) channels.push(buffer.getChannelData(c));
+      let offset = 44;
+      for (let i = 0; i < len; i++) {
+        for (let c = 0; c < numCh; c++) {
+          const s = Math.max(-1, Math.min(1, channels[c][i]));
+          view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+          offset += 2;
+        }
+      }
+      return new Blob([out], { type: 'audio/wav' });
+    }
+
+    // --- 4. ZERO-MEMORY SEQUENTIAL 10HZ DEMODULATOR (FILE + LIVE MIC) ---
+    function goertzelMag(samples, start, len, freq, sr) {
+      const omega = (2 * Math.PI * freq) / sr;
+      const coeff = 2 * Math.cos(omega);
+      let s0 = 0, s1 = 0, s2 = 0;
+      const end = Math.min(samples.length, start + len);
+      for (let i = start; i < end; i++) {
+        s0 = samples[i] + coeff * s1 - s2;
+        s2 = s1;
+        s1 = s0;
+      }
+      return Math.sqrt(Math.max(0, s1 * s1 + s2 * s2 - coeff * s1 * s2)) / Math.max(1, end - start);
+    }
+
+    function classifyFrame(samples, start, frameLen, sr) {
+      let bestLi = 0, bestLm = -1, sumLm = 0;
+      for (let i = 0; i < LOW_TONES.length; i++) {
+        const m = goertzelMag(samples, start, frameLen, LOW_TONES[i], sr);
+        sumLm += m;
+        if (m > bestLm) { bestLm = m; bestLi = i; }
+      }
+      let bestHi = 0, bestHm = -1, sumHm = 0;
+      for (let i = 0; i < HIGH_TONES.length; i++) {
+        const m = goertzelMag(samples, start, frameLen, HIGH_TONES[i], sr);
+        sumHm += m;
+        if (m > bestHm) { bestHm = m; bestHi = i; }
+      }
+      const sym = bestLi * 5 + bestHi;
+      const confidence = (bestLm / Math.max(1e-9, sumLm)) * (bestHm / Math.max(1e-9, sumHm));
+      return { sym, confidence, peakMag: bestLm + bestHm };
+    }
+
+    /**
+     * Scans raw PCM samples across 10 phase offsets (every 10 ms) to lock onto
+     * exact 100 ms frame boundaries, locates SYNC_A -> SYNC_B, verifies CRC,
+     * and reconstructs the string purely from audio samples.
+     */
+    function decodePacketsFromSamples(samples, sr) {
+      const frameLen = Math.round(sr * FRAME_SEC);
+      if (samples.length < frameLen * 6) return [];
+
+      const stepOffset = Math.max(1, Math.floor(frameLen / 10));
+      const foundPackets = [];
+      const seenTexts = new Set();
+
+      for (let phaseOff = 0; phaseOff < frameLen; phaseOff += stepOffset) {
+        const numFrames = Math.floor((samples.length - phaseOff) / frameLen);
+        if (numFrames < 6) continue;
+
+        const frameSyms = new Int16Array(numFrames);
+        for (let f = 0; f < numFrames; f++) {
+          const res = classifyFrame(samples, phaseOff + f * frameLen, frameLen, sr);
+          frameSyms[f] = res.sym;
+        }
+
+        for (let f = 0; f + 5 < numFrames; f++) {
+          if (frameSyms[f] === SYNC_A_SYM && frameSyms[f + 1] === SYNC_B_SYM) {
+            const lenHi = frameSyms[f + 2];
+            const lenLo = frameSyms[f + 3];
+            if (lenHi >= DATA_RADIX || lenLo >= DATA_RADIX) continue;
+            const tokCount = lenHi * DATA_RADIX + lenLo;
+            const totalPacketFrames = 2 + 2 + tokCount * 2 + 2;
+            if (tokCount === 0 || f + totalPacketFrames > numFrames) continue;
+
+            let validRadix = true;
+            let calcCrc = tokCount * 7 + 13;
+            const decodedTokens = [];
+
+            for (let t = 0; t < tokCount; t++) {
+              const sHi = frameSyms[f + 4 + t * 2];
+              const sLo = frameSyms[f + 4 + t * 2 + 1];
+              if (sHi >= DATA_RADIX || sLo >= DATA_RADIX) { validRadix = false; break; }
+              const id = sHi * DATA_RADIX + sLo;
+              if (id >= CODEBOOK.length) { validRadix = false; break; }
+              decodedTokens.push(CODEBOOK[id].token);
+              calcCrc = (calcCrc + (id + 1) * (t + 3)) % (DATA_RADIX * DATA_RADIX);
+            }
+            if (!validRadix) continue;
+
+            const rxCrcHi = frameSyms[f + 4 + tokCount * 2];
+            const rxCrcLo = frameSyms[f + 4 + tokCount * 2 + 1];
+            if (rxCrcHi >= DATA_RADIX || rxCrcLo >= DATA_RADIX) continue;
+            const rxCrc = rxCrcHi * DATA_RADIX + rxCrcLo;
+
+            if (rxCrc === calcCrc) {
+              const text = decodedTokens.join('');
+              const key = `${text}|${Math.floor((phaseOff + f * frameLen) / (sr * 0.5))}`;
+              if (!seenTexts.has(key)) {
+                seenTexts.add(key);
+                foundPackets.push({
+                  text,
+                  frames: totalPacketFrames,
+                  crcHex: rxCrc.toString(16).toUpperCase().padStart(3, '0')
+                });
+              }
+              f += totalPacketFrames - 1;
+            }
+          }
+        }
+      }
+      return foundPackets;
+    }
+
+    function decodePacketsFromAudioBuffer(audioBuf) {
+      const sr = audioBuf.sampleRate;
+      const ch0 = audioBuf.getChannelData(0);
+      const maxScan = Math.min(ch0.length, sr * 25);
+      const sub = ch0.subarray(0, maxScan);
+      drawSubBassSpectrumFromPcm(sub.subarray(0, Math.min(sub.length, sr * 2)), sr);
+      return decodePacketsFromSamples(sub, sr);
+    }
+
+    async function extractFromUploadedAudio(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      try {
+        showToast(`EmeraldJam scanning "${file.name}" for 10Hz sub-bass packets...`, 'info');
+        const arrayBuf = await file.arrayBuffer();
+        const ctx = ensureAudioContext();
+        const decodedBuf = await ctx.decodeAudioData(arrayBuf);
+        const packets = decodePacketsFromAudioBuffer(decodedBuf);
+
+        if (packets.length > 0) {
+          const uniqueTexts = [...new Set(packets.map(p => p.text))];
+          uniqueTexts.forEach(txt => {
+            appendDecodedResult(`[File: ${file.name}] ${txt}`, packets.length);
+          });
+          showToast(`Decoded ${packets.length} CRC-verified packet(s) from "${file.name}"!`, 'success');
+        } else {
+          appendDecodedResult(`[File: ${file.name}] (No valid 10Hz CRC packet detected — try higher Embed Depth)`, 0);
+          showToast('No valid 10Hz CRC packet found in file.', 'warn');
+        }
+      } catch (err) {
+        showToast('Extraction failed: ' + err.message, 'warn');
+      } finally {
+        event.target.value = '';
+      }
+    }
+
+    // --- 5. LIVE MICROPHONE WITH REAL-TIME INPUT LEVEL + 14S RING BUFFER DECODER ---
+    let micRingBuffer = null;
+    let micRingWritePos = 0;
+    let micRingFilled = 0;
+    let micScriptNode = null;
+    let lastMicScanTime = 0;
+    let lastMicDecodedText = '';
+    let lastMicDecodedAt = 0;
+
+    async function toggleMicrophone() {
+      if (isListening) {
+        stopMicrophone();
+        return;
+      }
+      try {
+        const ctx = ensureAudioContext();
+        micStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false
+          }
+        });
+
+        analyserNode = ctx.createAnalyser();
+        analyserNode.fftSize = 4096;
+        analyserNode.smoothingTimeConstant = 0.15;
+
+        const src = ctx.createMediaStreamSource(micStream);
+        src.connect(analyserNode);
+
+        // 14-second rolling PCM capture buffer for live packet sync + CRC decoding
+        const ringCap = ctx.sampleRate * 14;
+        micRingBuffer = new Float32Array(ringCap);
+        micRingWritePos = 0;
+        micRingFilled = 0;
+
+        micScriptNode = ctx.createScriptProcessor(4096, 1, 1);
+        micScriptNode.onaudioprocess = (ev) => {
+          const input = ev.inputBuffer.getChannelData(0);
+          for (let i = 0; i < input.length; i++) {
+            micRingBuffer[micRingWritePos] = input[i];
+            micRingWritePos = (micRingWritePos + 1) % ringCap;
+          }
+          micRingFilled = Math.min(ringCap, micRingFilled + input.length);
+        };
+        src.connect(micScriptNode);
+        micScriptNode.connect(ctx.destination);
+
+        isListening = true;
+        document.getElementById('btn-mic-label').textContent = 'Stop Mic';
+        document.getElementById('btn-mic-toggle').classList.replace('bg-emerald-600', 'bg-rose-600');
+        document.getElementById('btn-mic-toggle').classList.replace('hover:bg-emerald-500', 'hover:bg-rose-500');
+        document.getElementById('rx-led').className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping';
+        const badge = document.getElementById('rx-status-badge');
+        badge.textContent = 'LIVE MIC ACTIVE';
+        badge.className = 'text-xs font-mono px-2.5 py-1 rounded-full bg-canopy-950 text-emerald-300 border border-emerald-500/40';
+
+        lastMicScanTime = performance.now();
+        rxAnimId = requestAnimationFrame(liveMicTick);
+        showToast('EmeraldJam Live Mic active — watch Input Level & Sub-Bass Spectrum!', 'success');
+      } catch (err) {
+        showToast('Microphone unavailable: ' + err.message, 'warn');
+      }
+    }
+
+    function stopMicrophone() {
+      if (rxAnimId) {
+        cancelAnimationFrame(rxAnimId);
+        rxAnimId = null;
+      }
+      if (micScriptNode) {
+        try { micScriptNode.disconnect(); } catch (_) {}
+        micScriptNode = null;
+      }
+      if (micStream) {
+        micStream.getTracks().forEach(t => t.stop());
+        micStream = null;
+      }
+      isListening = false;
+      document.getElementById('btn-mic-label').textContent = 'Live Mic';
+      document.getElementById('btn-mic-toggle').classList.replace('bg-rose-600', 'bg-emerald-600');
+      document.getElementById('btn-mic-toggle').classList.replace('hover:bg-rose-500', 'hover:bg-emerald-500');
+      document.getElementById('rx-led').className = 'w-2.5 h-2.5 rounded-full bg-slate-500';
+      const badge = document.getElementById('rx-status-badge');
+      badge.textContent = 'IDLE / READY';
+      badge.className = 'text-xs font-mono px-2.5 py-1 rounded-full bg-canopy-950 text-slate-400 border border-canopy-700';
+      document.getElementById('live-lock-readout').textContent = 'Input: Idle';
+    }
+
+    function liveMicTick() {
+      if (!isListening || !analyserNode) return;
+
+      // 1. Measure real-time mic input RMS & peak every frame
+      const timeData = new Uint8Array(analyserNode.fftSize);
+      analyserNode.getByteTimeDomainData(timeData);
+      let sumSq = 0;
+      let peak = 0;
+      for (let i = 0; i < timeData.length; i++) {
+        const norm = (timeData[i] - 128) / 128;
+        sumSq += norm * norm;
+        const abs = Math.abs(norm);
+        if (abs > peak) peak = abs;
+      }
+      const rms = Math.sqrt(sumSq / timeData.length);
+      const micPct = Math.min(100, Math.round(peak * 100));
+
+      // 2. Measure live 65–155 Hz sub-bass spectrum bins and draw scope every frame
+      const freqBins = new Uint8Array(analyserNode.frequencyBinCount);
+      analyserNode.getByteFrequencyData(freqBins);
+      const binHz = audioCtx.sampleRate / analyserNode.fftSize;
+
+      const subBars = new Float32Array(ALL_TONES.length);
+      let subPeak = 0;
+      for (let t = 0; t < ALL_TONES.length; t++) {
+        const b = Math.min(freqBins.length - 1, Math.round(ALL_TONES[t] / binHz));
+        const val = freqBins[b] / 255;
+        subBars[t] = val;
+        if (val > subPeak) subPeak = val;
+      }
+
+      document.getElementById('live-lock-readout').textContent =
+        `Mic: ${micPct}% | Sub-Bass Peak: ${Math.round(subPeak * 100)}%`;
+
+      drawLiveSubBassScope(subBars, rms);
+
+      // 3. Every 1.2s, scan the rolling 14s PCM ring buffer for complete 10Hz CRC packets
+      const now = performance.now();
+      if (micRingBuffer && micRingFilled > audioCtx.sampleRate * 1.5 && now - lastMicScanTime > 1200) {
+        lastMicScanTime = now;
+        const linear = new Float32Array(micRingFilled);
+        const cap = micRingBuffer.length;
+        const startIdx = (micRingWritePos - micRingFilled + cap) % cap;
+        for (let i = 0; i < micRingFilled; i++) {
+          linear[i] = micRingBuffer[(startIdx + i) % cap];
+        }
+        const pkts = decodePacketsFromSamples(linear, audioCtx.sampleRate);
+        if (pkts.length > 0) {
+          const newest = pkts[pkts.length - 1];
+          if (newest.text !== lastMicDecodedText || now - lastMicDecodedAt > 4000) {
+            lastMicDecodedText = newest.text;
+            lastMicDecodedAt = now;
+            appendDecodedResult(`[Live Mic] ${newest.text}`, 1);
+            showToast('EmeraldJam Live Mic decoded 10Hz packet!', 'success');
+          }
+        }
+      }
+
+      rxAnimId = requestAnimationFrame(liveMicTick);
+    }
+
+    function appendDecodedResult(textLine, packetIncrement) {
+      totalPacketsCaptured += packetIncrement;
+      document.getElementById('cycle-counter').textContent = `${totalPacketsCaptured} packets`;
+
+      const stamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      accumulatedLog.unshift(`[${stamp}] ${textLine}`);
+
+      const outEl = document.getElementById('rx-output');
+      outEl.textContent = accumulatedLog.join('\n');
+    }
+
+    function clearDecoded() {
+      accumulatedLog = [];
+      totalPacketsCaptured = 0;
+      lastMicDecodedText = '';
+      document.getElementById('cycle-counter').textContent = '0 packets';
+      document.getElementById('rx-output').innerHTML =
+        '<span class="text-slate-500 italic font-sans">Reconstructed text from exported WAV/MP3 files or live mic packets appears here...</span>';
+    }
+
+    // --- 6. VISUALIZERS & UI WIRING ---
+    function handleStringChange() {
+      const txEl = document.getElementById('tx-input');
+      if (!txEl) return;
+      const pkt = buildPacketFrames(txEl.value);
+      const durSec = (pkt.frames.length * FRAME_SEC).toFixed(1);
+
+      document.getElementById('wave-signature-id').textContent = `CRC #${pkt.crcHex}`;
+      document.getElementById('metric-tokens').textContent =
+        `${pkt.clean.length} chars → ${pkt.frames.length} frames (${durSec}s)`;
+
+      const insp = document.getElementById('token-inspector');
+      insp.innerHTML = pkt.tokens.map(t => {
+        const cls = t.tier === 'word'
+          ? 'bg-amber-500/20 text-amber-200 border-amber-500/40 font-semibold'
+          : t.tier === 'digraph'
+          ? 'bg-emerald-500/20 text-emerald-200 border-emerald-500/40'
+          : 'bg-slate-800/90 text-slate-300 border-slate-700';
+        return `<span class="px-1.5 py-0.5 rounded border text-[11px] font-mono ${cls}" title="${t.tonePairDesc}">${escapeHtml(t.display)}</span>`;
+      }).join('');
+
+      drawPacketFramePreview(pkt.frames);
+    }
+
+    function drawPacketFramePreview(frames) {
+      const canvas = document.getElementById('string-wave-canvas');
+      if (!canvas) return;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      if (canvas.width !== Math.floor(rect.width) || canvas.height !== Math.floor(rect.height)) {
+        canvas.width = Math.floor(rect.width);
+        canvas.height = Math.floor(rect.height);
+      }
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+
+      ctx.fillStyle = '#070d0c';
+      ctx.fillRect(0, 0, w, h);
+
+      const maxShow = Math.min(frames.length, 48);
+      const barW = w / Math.max(1, maxShow);
+      for (let i = 0; i < maxShow; i++) {
+        const sym = frames[i];
+        const li = Math.floor(sym / 5);
+        const hi = sym % 5;
+        const isSync = sym >= DATA_RADIX;
+
+        const lowH = ((li + 1) / 5) * (h * 0.42);
+        const highH = ((hi + 1) / 5) * (h * 0.42);
+
+        ctx.fillStyle = isSync ? '#f59e0b' : 'rgba(16, 185, 129, 0.85)';
+        ctx.fillRect(i * barW + 1, h * 0.5 - highH, Math.max(1, barW - 2), highH);
+
+        ctx.fillStyle = isSync ? '#fbbf24' : 'rgba(245, 158, 11, 0.75)';
+        ctx.fillRect(i * barW + 1, h * 0.52, Math.max(1, barW - 2), lowH);
+      }
+    }
+
+    function drawLiveSubBassScope(subBars, rms) {
+      const canvas = document.getElementById('rx-scope-canvas');
+      if (!canvas) return;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      if (canvas.width !== Math.floor(rect.width) || canvas.height !== Math.floor(rect.height)) {
+        canvas.width = Math.floor(rect.width);
+        canvas.height = Math.floor(rect.height);
+      }
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+
+      ctx.fillStyle = '#070d0c';
+      ctx.fillRect(0, 0, w, h);
+
+      // Draw 10 orthogonal sub-bass tone bars (65..155 Hz)
+      const slotW = w / ALL_TONES.length;
+      for (let i = 0; i < ALL_TONES.length; i++) {
+        const mag = subBars[i];
+        const barH = Math.max(3, mag * (h - 24));
+        ctx.fillStyle = i < 5 ? '#f59e0b' : '#10b981';
+        ctx.fillRect(i * slotW + 6, h - 16 - barH, Math.max(4, slotW - 12), barH);
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '10px JetBrains Mono, monospace';
+        ctx.fillText(`${ALL_TONES[i]}`, i * slotW + 6, h - 4);
+      }
+
+      // Top-right mic RMS bar
+      const meterW = Math.min(120, Math.round(rms * 600));
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.35)';
+      ctx.fillRect(w - 130, 8, 120, 6);
+      ctx.fillStyle = '#34d399';
+      ctx.fillRect(w - 130, 8, meterW, 6);
+    }
+
+    function drawSubBassSpectrumFromPcm(pcm, sr) {
+      const bars = new Float32Array(ALL_TONES.length);
+      let maxM = 1e-6;
+      for (let i = 0; i < ALL_TONES.length; i++) {
+        bars[i] = goertzelMag(pcm, 0, pcm.length, ALL_TONES[i], sr);
+        if (bars[i] > maxM) maxM = bars[i];
+      }
+      for (let i = 0; i < bars.length; i++) bars[i] /= maxM;
+      drawLiveSubBassScope(bars, 0.15);
+    }
+
+    function updateDepthUI() {
+      const val = document.getElementById('embed-depth').value;
+      document.getElementById('depth-label').textContent = `${val}%`;
+    }
+
+    function loadSampleString() {
+      document.getElementById('tx-input').value =
+        'The data from this sensor is good. We can send it to you right now inside the track!';
+      handleStringChange();
+    }
+
+    function renderCodebookAtlas() {
+      const makeCards = (tier, borderCls, textCls) =>
+        CODEBOOK.filter(x => x.tier === tier).map(item => `
+          <div class="p-2.5 rounded-xl border ${borderCls} bg-canopy-900 flex flex-col justify-between gap-1">
+            <div class="flex items-center justify-between">
+              <span class="font-mono font-bold text-sm ${textCls}">${escapeHtml(item.display)}</span>
+              <span class="text-[10px] font-mono text-slate-400">#${item.id}</span>
+            </div>
+            <div class="text-[10px] font-mono text-slate-500">${item.tonePairDesc}</div>
+          </div>
+        `).join('');
+
+      document.getElementById('codebook-words').innerHTML =
+        makeCards('word', 'border-amber-500/30', 'text-amber-300');
+      document.getElementById('codebook-digraphs').innerHTML =
+        makeCards('digraph', 'border-emerald-500/30', 'text-emerald-300');
+      document.getElementById('codebook-chars').innerHTML =
+        makeCards('char', 'border-canopy-700', 'text-slate-200');
+    }
+
+    function switchTab(tab) {
+      const isTrans = tab === 'transceiver';
+      document.getElementById('view-transceiver').classList.toggle('hidden', !isTrans);
+      document.getElementById('view-codebook').classList.toggle('hidden', isTrans);
+
+      document.getElementById('tab-transceiver').className = isTrans
+        ? 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-canopy-800 text-emerald-300 shadow-sm transition'
+        : 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-400 hover:text-slate-200 transition';
+
+      document.getElementById('tab-codebook').className = !isTrans
+        ? 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium bg-canopy-800 text-emerald-300 shadow-sm transition'
+        : 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-400 hover:text-slate-200 transition';
+    }
+
+    function copyDecodedText() {
+      const text = accumulatedLog.join('\n').trim();
+      if (!text) {
+        showToast('No decoded entries to copy yet.', 'warn');
+        return;
+      }
+      const temp = document.createElement('textarea');
+      temp.value = text;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
+      showToast('Copied accumulated decoded log.', 'success');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
+        warn: 'bg-amber-950/95 border-amber-500/50 text-amber-200',
+        info: 'bg-canopy-900/95 border-canopy-600 text-slate-200'
+      };
+      const el = document.createElement('div');
+      el.className = `px-3.5 py-2.5 rounded-xl border text-xs shadow-xl backdrop-blur-md transition-opacity duration-300 ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 3400);
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    window.addEventListener('load', () => {
+      handleStringChange();
+      renderCodebookAtlas();
+      tryAutoLoadLocalMp3();
+      drawLiveSubBassScope(new Float32Array(ALL_TONES.length), 0);
+    });
+
+    window.addEventListener('resize', () => {
+      const txEl = document.getElementById('tx-input');
+      if (txEl) {
+        const pkt = buildPacketFrames(txEl.value);
+        drawPacketFramePreview(pkt.frames);
+      }
+    });
+  </script>
+</body>
+</html>

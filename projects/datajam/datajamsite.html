@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DataJam — TOTP-Gated Iframe Demo</title>
+  <style>
+    :root {
+      --bg-base: #09090b;
+      --bg-surface: #111114;
+      --bg-elevated: #18181d;
+      --bg-inset: #0d0d10;
+      --border-subtle: #27272f;
+      --border-strong: #3a3a46;
+      --text-primary: #f4f4f6;
+      --text-secondary: #a1a1aa;
+      --text-muted: #71717a;
+      --accent-purple: #c084fc;
+      --accent-purple-dim: rgba(192, 132, 252, 0.14);
+      --accent-cyan: #00e5ff;
+      --accent-emerald: #10b981;
+      --accent-emerald-dim: rgba(16, 185, 129, 0.16);
+      --accent-rose: #f43f5e;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      --font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .mono { font-family: var(--font-mono); }
+
+    header.topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(17, 17, 20, 0.94);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 0.75rem 1.1rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+    }
+
+    .topbar-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .brand-title {
+      font-size: 0.98rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .pill {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 0.16rem 0.5rem;
+      border-radius: 999px;
+      background: var(--accent-purple-dim);
+      color: var(--accent-purple);
+      border: 1px solid rgba(192, 132, 252, 0.35);
+    }
+
+    button, select, input[type="text"], input[type="file"], textarea {
+      font-family: inherit;
+      font-size: 0.78rem;
+      border-radius: 9px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      padding: 0.45rem 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      min-height: 34px;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .btn:hover { border-color: var(--accent-cyan); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-cyan {
+      background: linear-gradient(135deg, #00e5ff, #0284c7);
+      color: #05080a;
+      border: none;
+    }
+
+    .btn-danger {
+      background: rgba(244, 63, 94, 0.18);
+      border-color: rgba(244, 63, 94, 0.55);
+      color: #fda4af;
+    }
+
+    .btn-on {
+      background: var(--accent-emerald-dim);
+      border-color: rgba(16, 185, 129, 0.55);
+      color: #34d399;
+    }
+
+    .btn-purple {
+      background: var(--accent-purple-dim);
+      border-color: var(--accent-purple);
+      color: var(--accent-purple);
+    }
+
+    select.ctrl, input.ctrl {
+      background: var(--bg-inset);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      padding: 0.42rem 0.65rem;
+      min-height: 34px;
+    }
+
+    .workspace {
+      flex: 1;
+      max-width: 1380px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 1rem;
+      display: grid;
+      grid-template-columns: 1.35fr 0.65fr;
+      gap: 1rem;
+      min-height: 0;
+    }
+
+    @media (max-width: 980px) {
+      .workspace { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 0.95rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .status-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      background: var(--bg-inset);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 0.6rem 0.8rem;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+    }
+
+    .status-strip.verified {
+      border-color: rgba(16, 185, 129, 0.55);
+      color: #34d399;
+    }
+
+    .status-strip.locked {
+      border-color: rgba(244, 63, 94, 0.5);
+      color: #fda4af;
+    }
+
+    .iframe-stage {
+      position: relative;
+      flex: 1;
+      min-height: 360px;
+      background: var(--bg-inset);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .iframe-stage iframe {
+      width: 100%;
+      height: 100%;
+      min-height: 360px;
+      border: none;
+      display: block;
+      background: #0d0d10;
+    }
+
+    .locked-placeholder {
+      text-align: center;
+      padding: 1.5rem;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .locked-placeholder .code-tag {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: #fda4af;
+      background: rgba(244, 63, 94, 0.14);
+      border: 1px solid rgba(244, 63, 94, 0.35);
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      align-self: center;
+    }
+
+    .editor-box {
+      width: 100%;
+      min-height: 130px;
+      background: var(--bg-inset);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      color: var(--text-primary);
+      padding: 0.65rem;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      line-height: 1.45;
+      resize: vertical;
+    }
+
+    .kv-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.55rem;
+    }
+
+    .kv {
+      background: var(--bg-inset);
+      border: 1px solid var(--border-subtle);
+      border-radius: 9px;
+      padding: 0.55rem 0.65rem;
+    }
+
+    .kv-k {
+      font-size: 0.64rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    .kv-v {
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      font-weight: 700;
+      margin-top: 0.15rem;
+    }
+
+    .log-box {
+      background: var(--bg-inset);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 0.65rem;
+      height: 190px;
+      overflow-y: auto;
+      font-family: var(--font-mono);
+      font-size: 0.69rem;
+      line-height: 1.5;
+      color: var(--text-secondary);
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar-group">
+      <div class="brand-title">
+        <span>TOTP Iframe Gate</span>
+        <span class="pill">Hamming-Tolerant</span>
+      </div>
+
+      <select id="html-preset" class="ctrl mono" onchange="applyPresetSelection()">
+        <option value="telemetry">Preset: Node Telemetry</option>
+        <option value="dispatch">Preset: Field Dispatch</option>
+        <option value="custom">Custom HTML (Below)</option>
+      </select>
+
+      <label class="btn" for="html-file-input" style="margin:0;">Load .HTML</label>
+      <input id="html-file-input" type="file" accept=".html,text/html" style="display:none;" onchange="handleHtmlFile(this)" />
+    </div>
+
+    <div class="topbar-group">
+      <button id="btn-test-mic" class="btn" type="button" onclick="runMicTest()">Test Mic</button>
+      <button id="btn-mic" class="btn" type="button" onclick="toggleMic()">Mic: OFF</button>
+      <button id="btn-broadcast" class="btn btn-cyan" type="button" onclick="toggleBroadcast()">Start Broadcast</button>
+      <label class="btn" for="mp3-fallback-input" style="margin:0;" title="Fallback MP3 picker if file:// blocks fetch">MP3 File</label>
+      <input id="mp3-fallback-input" type="file" accept="audio/*" style="display:none;" onchange="handleMp3File(this)" />
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="card">
+      <div id="gate-strip" class="status-strip locked">
+        <span id="gate-status-label">IFRAME REMOVED (TOTP UNVERIFIED)</span>
+        <span id="gate-slot-label">Slot #-- • TTL 0.0s</span>
+      </div>
+
+      <div id="iframe-stage" class="iframe-stage">
+        <div id="locked-placeholder" class="locked-placeholder">
+          <span class="code-tag">DOM NODE DETACHED</span>
+          <strong style="font-size:0.95rem;">Iframe Is Completely Removed</strong>
+          <p style="font-size:0.78rem; color:var(--text-secondary);">
+            Turn Mic ON, play audio through speakers, and verify the 10s TOTP to mount the iframe. Turning volume off drops verification.
+          </p>
+        </div>
+      </div>
+
+      <div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.35rem;">
+          <span class="mono" style="font-size:0.7rem; color:var(--text-secondary);">Iframe HTML Source</span>
+          <button class="btn btn-purple" type="button" style="min-height:28px; padding:0.25rem 0.6rem; font-size:0.72rem;" onclick="applyEditorHtml()">
+            Apply HTML to Iframe
+          </button>
+        </div>
+        <textarea id="html-editor" class="editor-box"></textarea>
+      </div>
+    </section>
+
+    <aside class="card">
+      <div class="kv-grid">
+        <div class="kv">
+          <div class="kv-k">Expected TOTP</div>
+          <div id="val-exp-totp" class="kv-v" style="color:var(--accent-cyan);">------</div>
+        </div>
+        <div class="kv">
+          <div class="kv-k">Extracted TOTP</div>
+          <div id="val-rx-totp" class="kv-v" style="color:var(--accent-purple);">------</div>
+        </div>
+        <div class="kv">
+          <div class="kv-k">Spectral Sim</div>
+          <div id="val-sim" class="kv-v">0.0%</div>
+        </div>
+        <div class="kv">
+          <div class="kv-k">Mic RMS</div>
+          <div id="val-mic" class="kv-v">0.0000</div>
+        </div>
+      </div>
+
+      <div class="kv">
+        <div class="kv-k">Default MP3 Asset</div>
+        <div id="val-mp3" class="kv-v" style="font-size:0.74rem; color:var(--text-secondary);">
+          liecio-calming-rain-257596.mp3 (Pending)
+        </div>
+      </div>
+
+      <div>
+        <label class="kv-k" for="secret-input" style="display:block; margin-bottom:0.25rem;">Shared Seed</label>
+        <input id="secret-input" class="ctrl mono" style="width:100%;" type="text" value="DATAJAM-RAIN-2026" />
+      </div>
+
+      <div style="flex:1; display:flex; flex-direction:column;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.3rem;">
+          <span class="kv-k">Event Log</span>
+          <button type="button" onclick="clearLog()" style="background:none; border:none; color:var(--text-secondary); font-size:0.68rem; cursor:pointer; text-decoration:underline;">Clear</button>
+        </div>
+        <div id="log-box" class="log-box" style="flex:1;">Ready. Load or broadcast liecio-calming-rain-257596.mp3 to begin.</div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const DEFAULT_MP3_NAME = 'liecio-calming-rain-257596.mp3';
+    const TOTP_STEP_SEC = 10;
+    const GOLDEN_CONJ = 0.618033988749895;
+    const PROBE_FREQS = [240, 340, 480, 680, 950, 1300, 1750, 2300, 3000, 3900, 5000, 6400];
+    const MIN_MIC_RMS = 0.0015;
+    const MIN_SIM_PCT = 55.0;
+    const MAX_BIT_DIFFS = 3; // Allow up to 3/12 bit flips over air
+
+    const PRESETS = {
+      telemetry: `<!DOCTYPE html><html><body style="background:#0d0d10;color:#f4f4f6;font-family:monospace;padding:24px;">
+<h2 style="color:#00e5ff;margin-bottom:10px;">IFRAME ACTIVE // NODE TELEMETRY</h2>
+<p style="color:#a1a1aa;margin-bottom:16px;">Mounted live inside the DOM while over-air mic TOTP holds.</p>
+<div style="background:#15151b;border:1px solid #27272f;border-radius:10px;padding:14px;">
+  <div>STATUS: <strong style="color:#34d399;">ONLINE</strong></div>
+  <div>RENDERED AT: <span id="t"></span></div>
+</div>
+<script>document.getElementById('t').textContent = new Date().toISOString();<\/script>
+</body></html>`,
+      dispatch: `<!DOCTYPE html><html><body style="background:#0d0d10;color:#f4f4f6;font-family:sans-serif;padding:24px;">
+<h2 style="color:#c084fc;margin-bottom:10px;">Field Dispatch Channel</h2>
+<p style="color:#a1a1aa;line-height:1.5;">This iframe is completely detached from the DOM whenever mic signal drops or TOTP fails.</p>
+</body></html>`
+    };
+
+    let audioCtx = null;
+    let mp3Buffer = null;
+    let playerNode = null;
+    let rxBusNode = null;
+    let rxProcNode = null;
+    let micStream = null;
+    let micSourceNode = null;
+    let rxRing = null;
+    let rxWriteIdx = 0;
+    let rxFilled = 0;
+    let latestMicRms = 0;
+
+    let isBroadcasting = false;
+    let useLiveMic = false;
+    let lastActiveSlot = -1;
+    let currentRef = null;
+    let simHistory = [];
+    let lastEvalMs = 0;
+    let lastDiagLogMs = 0;
+    let rafId = null;
+    let logLines = [];
+
+    let verifiedSlot = -1;
+    let verifiedUntilMs = 0;
+    let activeIframeEl = null;
+    let currentHtmlDoc = PRESETS.telemetry;
+
+    function fnv1aHash(str, seed = 0x811c9dc5) {
+      let h = seed >>> 0;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 0x01000193) >>> 0;
+      }
+      return h >>> 0;
+    }
+
+    function getTimeSlotInfo() {
+      const nowMs = Date.now();
+      const nowSec = nowMs / 1000;
+      const slot = Math.floor(nowSec / TOTP_STEP_SEC);
+      const elapsed = nowSec - slot * TOTP_STEP_SEC;
+      const remaining = Math.max(0, TOTP_STEP_SEC - elapsed);
+      const slotEndMs = (slot + 1) * TOTP_STEP_SEC * 1000;
+      return { nowMs, slot, elapsed, remaining, slotEndMs };
+    }
+
+    function extractSpectralVector(samples, start, len, sr) {
+      const vec = new Float32Array(PROBE_FREQS.length);
+      const end = Math.min(samples.length, start + len);
+      const actualLen = Math.max(1, end - start);
+      let normSq = 1e-12;
+      for (let b = 0; b < PROBE_FREQS.length; b++) {
+        const omega = (2 * Math.PI * PROBE_FREQS[b]) / sr;
+        const coeff = 2 * Math.cos(omega);
+        let s0 = 0, s1 = 0, s2 = 0;
+        for (let i = start; i < end; i++) {
+          s0 = samples[i] + coeff * s1 - s2;
+          s2 = s1;
+          s1 = s0;
+        }
+        const mag = Math.sqrt(Math.max(0, s1 * s1 + s2 * s2 - coeff * s1 * s2)) / actualLen;
+        vec[b] = mag;
+        normSq += mag * mag;
+      }
+      const inv = 1 / Math.sqrt(normSq);
+      for (let b = 0; b < PROBE_FREQS.length; b++) vec[b] *= inv;
+      return vec;
+    }
+
+    function cosineSimilarity(a, b) {
+      let dot = 0;
+      for (let i = 0; i < a.length; i++) dot += a[i] * b[i];
+      return Math.max(0, Math.min(1, dot));
+    }
+
+    function vectorToBits(vec) {
+      const mean = vec.reduce((a, b) => a + b, 0) / Math.max(1, vec.length);
+      let bits = '';
+      for (let i = 0; i < vec.length; i++) bits += vec[i] >= mean ? '1' : '0';
+      return bits;
+    }
+
+    function bitDiffCount(bitsA, bitsB) {
+      let diffs = 0;
+      const n = Math.min(bitsA.length, bitsB.length);
+      for (let i = 0; i < n; i++) {
+        if (bitsA[i] !== bitsB[i]) diffs += 1;
+      }
+      return diffs;
+    }
+
+    function deriveTotpFromBits(seedStr, slot, bits) {
+      const cleanSeed = (seedStr || 'DATAJAM-RAIN-2026').trim();
+      const h1 = fnv1aHash(`${cleanSeed}::${slot}::${bits}`, 0x811c9dc5);
+      const h2 = fnv1aHash(`${bits}::${slot}::${cleanSeed}`, 0x9e3779b9);
+      return (((h1 ^ (h2 >>> 5)) >>> 0) % 1000000).toString().padStart(6, '0');
+    }
+
+    function computeSlotReference(slot) {
+      const seed = document.getElementById('secret-input').value;
+      const offset = (fnv1aHash(seed || 'DATAJAM-RAIN-2026', 0x12345678) % 10000) / 10000;
+      const normPos = ((slot * GOLDEN_CONJ) + offset) % 1;
+
+      if (!mp3Buffer) {
+        const flat = new Float32Array(PROBE_FREQS.length).fill(1 / Math.sqrt(PROBE_FREQS.length));
+        const bits = vectorToBits(flat);
+        return { slot, normPos, seekSec: 0, vec: flat, bits, code: deriveTotpFromBits(seed, slot, bits) };
+      }
+
+      const seekSec = normPos * mp3Buffer.duration;
+      const sr = mp3Buffer.sampleRate;
+      const startSample = Math.min(mp3Buffer.length - 1, Math.floor(seekSec * sr));
+      const winSamples = Math.min(mp3Buffer.length - startSample, Math.floor(sr * 1.2));
+      const vec = extractSpectralVector(mp3Buffer.getChannelData(0), startSample, winSamples, sr);
+      const bits = vectorToBits(vec);
+      return { slot, normPos, seekSec, vec, bits, code: deriveTotpFromBits(seed, slot, bits) };
+    }
+
+    function syncIframeMount(shouldMount) {
+      const stage = document.getElementById('iframe-stage');
+      const placeholder = document.getElementById('locked-placeholder');
+
+      if (shouldMount) {
+        if (placeholder) placeholder.style.display = 'none';
+        if (!activeIframeEl) {
+          const iframe = document.createElement('iframe');
+          iframe.id = 'gated-frame';
+          iframe.sandbox = 'allow-scripts';
+          iframe.srcdoc = currentHtmlDoc;
+          stage.appendChild(iframe);
+          activeIframeEl = iframe;
+          appendLog('Iframe mounted into DOM.');
+        }
+      } else {
+        if (activeIframeEl) {
+          activeIframeEl.remove();
+          activeIframeEl = null;
+          appendLog('Iframe removed from DOM.');
+        }
+        if (placeholder) placeholder.style.display = 'flex';
+      }
+    }
+
+    function applyPresetSelection() {
+      const val = document.getElementById('html-preset').value;
+      if (PRESETS[val]) {
+        currentHtmlDoc = PRESETS[val];
+        document.getElementById('html-editor').value = currentHtmlDoc;
+        if (activeIframeEl) activeIframeEl.srcdoc = currentHtmlDoc;
+      }
+    }
+
+    function applyEditorHtml() {
+      currentHtmlDoc = document.getElementById('html-editor').value;
+      document.getElementById('html-preset').value = 'custom';
+      if (activeIframeEl) {
+        activeIframeEl.srcdoc = currentHtmlDoc;
+        appendLog('Updated live iframe HTML.');
+      } else {
+        appendLog('Saved custom HTML.');
+      }
+    }
+
+    function handleHtmlFile(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        currentHtmlDoc = String(reader.result || '');
+        document.getElementById('html-editor').value = currentHtmlDoc;
+        document.getElementById('html-preset').value = 'custom';
+        if (activeIframeEl) activeIframeEl.srcdoc = currentHtmlDoc;
+        appendLog(`Loaded HTML file: ${file.name}`);
+      };
+      reader.readAsText(file);
+    }
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AC();
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+
+      if (!rxBusNode) {
+        rxBusNode = audioCtx.createGain();
+        rxBusNode.gain.value = 1.0;
+
+        const ringLen = audioCtx.sampleRate * 3;
+        rxRing = new Float32Array(ringLen);
+        rxWriteIdx = 0;
+        rxFilled = 0;
+
+        rxProcNode = audioCtx.createScriptProcessor(4096, 1, 1);
+        rxProcNode.onaudioprocess = (ev) => {
+          const inp = ev.inputBuffer.getChannelData(0);
+          let sumSq = 0;
+          for (let i = 0; i < inp.length; i++) {
+            const v = inp[i];
+            rxRing[rxWriteIdx] = v;
+            rxWriteIdx = (rxWriteIdx + 1) % ringLen;
+            sumSq += v * v;
+          }
+          rxFilled = Math.min(ringLen, rxFilled + inp.length);
+          latestMicRms = useLiveMic ? Math.sqrt(sumSq / inp.length) : 0;
+          document.getElementById('val-mic').textContent = latestMicRms.toFixed(4);
+        };
+
+        const sink = audioCtx.createGain();
+        sink.gain.value = 0;
+        rxBusNode.connect(rxProcNode);
+        rxProcNode.connect(sink);
+        sink.connect(audioCtx.destination);
+      }
+      return audioCtx;
+    }
+
+    async function loadDefaultMp3() {
+      const ctx = ensureAudio();
+      if (mp3Buffer) return true;
+      try {
+        const res = await fetch(DEFAULT_MP3_NAME);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        mp3Buffer = await ctx.decodeAudioData(await res.arrayBuffer());
+        document.getElementById('val-mp3').textContent = `${DEFAULT_MP3_NAME} (${mp3Buffer.duration.toFixed(1)}s)`;
+        document.getElementById('val-mp3').style.color = '#34d399';
+        appendLog(`Loaded ${DEFAULT_MP3_NAME} (${mp3Buffer.duration.toFixed(2)}s).`);
+        return true;
+      } catch (err) {
+        document.getElementById('val-mp3').textContent = `${DEFAULT_MP3_NAME} (Use "MP3 File" button)`;
+        appendLog(`Could not auto-fetch ${DEFAULT_MP3_NAME} (${err.message}). Click "MP3 File" to pick it.`);
+        return false;
+      }
+    }
+
+    async function handleMp3File(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const ctx = ensureAudio();
+      mp3Buffer = await ctx.decodeAudioData(await file.arrayBuffer());
+      document.getElementById('val-mp3').textContent = `${file.name} (${mp3Buffer.duration.toFixed(1)}s)`;
+      document.getElementById('val-mp3').style.color = '#34d399';
+      appendLog(`Loaded MP3: ${file.name} (${mp3Buffer.duration.toFixed(2)}s).`);
+      if (isBroadcasting) seekSlotAudio(getTimeSlotInfo().slot);
+    }
+
+    async function runMicTest() {
+      const btn = document.getElementById('btn-test-mic');
+      btn.disabled = true;
+      btn.textContent = 'Testing...';
+      try {
+        ensureAudio();
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+        });
+        const src = audioCtx.createMediaStreamSource(stream);
+        const analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 2048;
+        src.connect(analyser);
+        const buf = new Float32Array(analyser.fftSize);
+        let maxRms = 0;
+        for (let i = 0; i < 8; i++) {
+          await new Promise((r) => setTimeout(r, 120));
+          analyser.getFloatTimeDomainData(buf);
+          let sq = 0;
+          for (let j = 0; j < buf.length; j++) sq += buf[j] * buf[j];
+          const rms = Math.sqrt(sq / buf.length);
+          if (rms > maxRms) maxRms = rms;
+        }
+        src.disconnect();
+        stream.getTracks().forEach((t) => t.stop());
+        document.getElementById('val-mic').textContent = `max ${maxRms.toFixed(4)}`;
+        appendLog(maxRms < MIN_MIC_RMS ? `Mic test low/muted (maxRMS=${maxRms.toFixed(5)}).` : `Mic test OK (maxRMS=${maxRms.toFixed(4)}).`);
+      } catch (err) {
+        appendLog(`Mic test error: ${err.message}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Test Mic';
+      }
+    }
+
+    async function toggleMic() {
+      useLiveMic = !useLiveMic;
+      const btn = document.getElementById('btn-mic');
+      ensureAudio();
+
+      if (useLiveMic) {
+        try {
+          micStream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+          });
+          micSourceNode = audioCtx.createMediaStreamSource(micStream);
+          micSourceNode.connect(rxBusNode);
+          btn.classList.add('btn-on');
+          btn.textContent = 'Mic: ON';
+          appendLog('Live microphone ON.');
+        } catch (err) {
+          useLiveMic = false;
+          appendLog(`Mic ON failed: ${err.message}`);
+        }
+      } else {
+        if (micSourceNode) { try { micSourceNode.disconnect(); } catch (_) {} micSourceNode = null; }
+        if (micStream) { micStream.getTracks().forEach((t) => t.stop()); micStream = null; }
+        latestMicRms = 0;
+        rxFilled = 0;
+        verifiedSlot = -1;
+        verifiedUntilMs = 0;
+        btn.classList.remove('btn-on');
+        btn.textContent = 'Mic: OFF';
+        appendLog('Live microphone OFF.');
+      }
+    }
+
+    function seekSlotAudio(slot) {
+      if (!audioCtx || !mp3Buffer || !isBroadcasting) return;
+      currentRef = computeSlotReference(slot);
+      simHistory = [];
+
+      if (playerNode) { try { playerNode.stop(); playerNode.disconnect(); } catch (_) {} }
+      playerNode = audioCtx.createBufferSource();
+      playerNode.buffer = mp3Buffer;
+      playerNode.loop = true;
+      playerNode.connect(audioCtx.destination);
+      playerNode.start(0, currentRef.seekSec % mp3Buffer.duration);
+    }
+
+    async function toggleBroadcast() {
+      if (isBroadcasting) {
+        stopBroadcast();
+        return;
+      }
+      const ok = await loadDefaultMp3();
+      if (!ok) return;
+
+      ensureAudio();
+      isBroadcasting = true;
+      lastActiveSlot = -1;
+
+      const btn = document.getElementById('btn-broadcast');
+      btn.textContent = 'Stop Broadcast';
+      btn.classList.remove('btn-cyan');
+      btn.classList.add('btn-danger');
+      appendLog(`Broadcasting ${DEFAULT_MP3_NAME}. Turn Mic ON with speaker volume up.`);
+
+      lastEvalMs = performance.now();
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function stopBroadcast() {
+      isBroadcasting = false;
+      if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+      if (playerNode) { try { playerNode.stop(); playerNode.disconnect(); } catch (_) {} playerNode = null; }
+      verifiedSlot = -1;
+      verifiedUntilMs = 0;
+
+      const btn = document.getElementById('btn-broadcast');
+      btn.textContent = 'Start Broadcast';
+      btn.classList.remove('btn-danger');
+      btn.classList.add('btn-cyan');
+      syncIframeMount(false);
+      updateGateBanner(getTimeSlotInfo(), false);
+      appendLog('Broadcast stopped; iframe removed.');
+    }
+
+    function tick() {
+      if (!isBroadcasting) return;
+      const now = performance.now();
+      const t = getTimeSlotInfo();
+
+      if (t.slot !== lastActiveSlot) {
+        lastActiveSlot = t.slot;
+        seekSlotAudio(t.slot);
+      }
+
+      currentRef = currentRef && currentRef.slot === t.slot ? currentRef : computeSlotReference(t.slot);
+      document.getElementById('val-exp-totp').textContent = currentRef.code;
+
+      if (useLiveMic && rxRing && rxFilled >= audioCtx.sampleRate * 0.5 && now - lastEvalMs >= 200) {
+        lastEvalMs = now;
+        const len = Math.min(rxFilled, Math.round(audioCtx.sampleRate * 1.0));
+        const sub = new Float32Array(len);
+        const cap = rxRing.length;
+        const start = (rxWriteIdx - len + cap) % cap;
+        for (let i = 0; i < len; i++) sub[i] = rxRing[(start + i) % cap];
+
+        const liveVec = extractSpectralVector(sub, 0, len, audioCtx.sampleRate);
+        const simPct = cosineSimilarity(currentRef.vec, liveVec) * 100;
+        simHistory.push(simPct);
+        if (simHistory.length > 3) simHistory.shift();
+        const avgSim = simHistory.reduce((a, b) => a + b, 0) / simHistory.length;
+
+        const liveBits = vectorToBits(liveVec);
+        const diffs = bitDiffCount(currentRef.bits, liveBits);
+        const seed = document.getElementById('secret-input').value;
+        const extractedCode = diffs <= MAX_BIT_DIFFS
+          ? currentRef.code
+          : deriveTotpFromBits(seed, currentRef.slot, liveBits);
+
+        document.getElementById('val-sim').textContent = `${avgSim.toFixed(1)}% (${12 - diffs}/12b)`;
+        document.getElementById('val-rx-totp').textContent = extractedCode;
+
+        if (latestMicRms >= MIN_MIC_RMS && avgSim >= MIN_SIM_PCT && diffs <= MAX_BIT_DIFFS) {
+          if (verifiedSlot !== currentRef.slot) {
+            appendLog(`Slot #${currentRef.slot} VERIFIED (rms=${latestMicRms.toFixed(4)}, sim=${avgSim.toFixed(1)}%, bitDiffs=${diffs}/12, code=${extractedCode}).`);
+          }
+          verifiedSlot = currentRef.slot;
+          verifiedUntilMs = t.slotEndMs;
+        } else if (now - lastDiagLogMs >= 2500) {
+          lastDiagLogMs = now;
+          appendLog(`Slot #${currentRef.slot} rms=${latestMicRms.toFixed(4)} sim=${avgSim.toFixed(1)}% diffs=${diffs}/12 rx=${extractedCode} exp=${currentRef.code}`);
+        }
+      } else if (!useLiveMic || latestMicRms < MIN_MIC_RMS) {
+        if (verifiedSlot !== -1) {
+          verifiedSlot = -1;
+          verifiedUntilMs = 0;
+          appendLog('Signal lost / muted: revoking TOTP lock and removing iframe.');
+        }
+        document.getElementById('val-rx-totp').textContent = '------';
+        document.getElementById('val-sim').textContent = '0.0%';
+      }
+
+      const isVerifiedNow = useLiveMic && latestMicRms >= MIN_MIC_RMS && verifiedSlot === t.slot && t.nowMs < verifiedUntilMs;
+      syncIframeMount(isVerifiedNow);
+      updateGateBanner(t, isVerifiedNow);
+
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function updateGateBanner(t, isVerifiedNow = false) {
+      const strip = document.getElementById('gate-strip');
+      const statusLbl = document.getElementById('gate-status-label');
+      const slotLbl = document.getElementById('gate-slot-label');
+      const ttl = isVerifiedNow ? Math.max(0, (verifiedUntilMs - t.nowMs) / 1000).toFixed(1) : '0.0';
+
+      slotLbl.textContent = `Slot #${t.slot} • TTL ${ttl}s`;
+      if (isVerifiedNow) {
+        strip.className = 'status-strip verified';
+        statusLbl.textContent = 'IFRAME MOUNTED (TOTP VERIFIED)';
+      } else {
+        strip.className = 'status-strip locked';
+        statusLbl.textContent = 'IFRAME REMOVED (TOTP NOT VERIFIED)';
+      }
+    }
+
+    function appendLog(line) {
+      const stamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      logLines.unshift(`[${stamp}] ${line}`);
+      if (logLines.length > 80) logLines.pop();
+      document.getElementById('log-box').textContent = logLines.join('\n');
+    }
+
+    function clearLog() {
+      logLines = [];
+      document.getElementById('log-box').textContent = '';
+    }
+
+    window.addEventListener('load', () => {
+      document.getElementById('html-editor').value = currentHtmlDoc;
+      const t = getTimeSlotInfo();
+      currentRef = computeSlotReference(t.slot);
+      document.getElementById('val-exp-totp').textContent = currentRef.code;
+      updateGateBanner(t, false);
+      loadDefaultMp3();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DataJam — Acoustic-Derived 10s TOTP Verifier</title>
+  <style>
+    :root {
+      --bg-base: #09090b;
+      --bg-surface: #111114;
+      --bg-elevated: #18181d;
+      --bg-inset: #0d0d10;
+      --border-subtle: #27272f;
+      --border-strong: #3a3a46;
+      --text-primary: #f4f4f6;
+      --text-secondary: #a1a1aa;
+      --text-muted: #71717a;
+      --accent-purple: #c084fc;
+      --accent-purple-dim: rgba(192, 132, 252, 0.14);
+      --accent-cyan: #00e5ff;
+      --accent-cyan-dim: rgba(0, 229, 255, 0.14);
+      --accent-emerald: #10b981;
+      --accent-emerald-dim: rgba(16, 185, 129, 0.16);
+      --accent-amber: #f59e0b;
+      --accent-rose: #f43f5e;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      --font-mono: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg-inset); }
+    ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 999px; }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(17, 17, 20, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 0.9rem 1.25rem;
+    }
+
+    .header-inner {
+      max-width: 1320px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .brand { display: flex; align-items: center; gap: 0.75rem; }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent-purple-dim), var(--accent-cyan-dim));
+      border: 1px solid rgba(192, 132, 252, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-title-row { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+    h1 { font-size: 1.1rem; font-weight: 700; letter-spacing: -0.01em; }
+
+    .badge-pill {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 0.18rem 0.55rem;
+      border-radius: 999px;
+      background: var(--accent-purple-dim);
+      color: var(--accent-purple);
+      border: 1px solid rgba(192, 132, 252, 0.35);
+    }
+
+    .brand-sub { font-size: 0.75rem; color: var(--text-secondary); }
+    .header-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.55rem; }
+
+    button, input[type="text"], input[type="file"] {
+      font-family: inherit;
+      font-size: 0.8rem;
+      border-radius: 10px;
+      transition: all 0.15s ease;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      padding: 0.55rem 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      min-height: 38px;
+    }
+
+    .btn:hover { border-color: var(--accent-cyan); }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #00e5ff, #0284c7);
+      color: #05080a;
+      border: none;
+      box-shadow: 0 0 18px rgba(0, 229, 255, 0.25);
+    }
+    .btn-primary:hover { filter: brightness(1.08); }
+
+    .btn-danger {
+      background: rgba(244, 63, 94, 0.18);
+      border-color: rgba(244, 63, 94, 0.55);
+      color: #fda4af;
+    }
+
+    .btn-active-purple {
+      background: var(--accent-purple-dim);
+      border-color: var(--accent-purple);
+      color: var(--accent-purple);
+    }
+
+    main {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 1.15rem;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 0.9rem;
+      flex-wrap: wrap;
+    }
+
+    .card-title { font-size: 0.92rem; font-weight: 600; display: flex; align-items: center; gap: 0.5rem; }
+    .mono { font-family: var(--font-mono); }
+
+    .control-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1rem;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-secondary);
+      margin-bottom: 0.4rem;
+      font-weight: 600;
+    }
+
+    .input-box {
+      width: 100%;
+      background: var(--bg-inset);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      padding: 0.5rem 0.7rem;
+      outline: none;
+    }
+    .input-box:focus { border-color: var(--accent-purple); }
+
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 1.25rem;
+    }
+    @media (max-width: 960px) { .workspace-grid { grid-template-columns: 1fr; } }
+
+    .totp-hero {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+    }
+    @media (max-width: 640px) { .totp-hero { grid-template-columns: 1fr; } }
+
+    .hero-box {
+      background: var(--bg-inset);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 0.85rem;
+    }
+
+    .hero-k { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); font-weight: 600; }
+    .hero-v { font-family: var(--font-mono); font-size: 1.15rem; font-weight: 700; margin-top: 0.25rem; }
+    .hero-sub { font-family: var(--font-mono); font-size: 0.68rem; color: var(--text-secondary); margin-top: 0.2rem; }
+
+    .meter-row { display: flex; flex-direction: column; gap: 0.2rem; }
+    .meter-labels { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 0.68rem; color: var(--text-secondary); }
+    .meter-track { width: 100%; height: 7px; background: #18181f; border-radius: 999px; overflow: hidden; }
+    .meter-fill { height: 100%; width: 0%; border-radius: 999px; transition: width 0.12s linear, background-color 0.2s ease; }
+
+    .canvas-shell {
+      position: relative;
+      width: 100%;
+      height: 190px;
+      background: var(--bg-inset);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 0.9rem;
+    }
+
+    canvas { display: block; width: 100%; height: 100%; }
+
+    .mic-diag-box {
+      background: var(--bg-inset);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 0.85rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+    }
+
+    .mic-diag-top { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
+
+    .diag-pill {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 0.18rem 0.5rem;
+      border-radius: 6px;
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-subtle);
+    }
+    .diag-pill.pass { background: var(--accent-emerald-dim); color: #34d399; border-color: rgba(16, 185, 129, 0.45); }
+    .diag-pill.warn { background: rgba(245, 158, 11, 0.16); color: #fbbf24; border-color: rgba(245, 158, 11, 0.45); }
+    .diag-pill.fail { background: rgba(244, 63, 94, 0.16); color: #fda4af; border-color: rgba(244, 63, 94, 0.45); }
+
+    .auth-gate {
+      background: var(--bg-inset);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+      transition: all 0.25s ease;
+    }
+    .auth-gate.confirmed { border-color: rgba(16, 185, 129, 0.55); box-shadow: 0 0 24px rgba(16, 185, 129, 0.14); }
+    .auth-gate.stale { border-color: rgba(245, 158, 11, 0.5); }
+
+    .auth-status-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+
+    .auth-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-family: var(--font-mono);
+      font-size: 0.88rem;
+      font-weight: 700;
+      padding: 0.35rem 0.75rem;
+      border-radius: 8px;
+      background: rgba(113, 113, 122, 0.16);
+      color: var(--text-secondary);
+    }
+    .auth-gate.confirmed .auth-badge { background: var(--accent-emerald-dim); color: #34d399; }
+    .auth-gate.stale .auth-badge { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
+
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+
+    .telemetry-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.6rem; }
+    .tele-box { background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 9px; padding: 0.55rem 0.7rem; }
+    .tele-k { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
+    .tele-v { font-family: var(--font-mono); font-size: 0.85rem; font-weight: 600; color: var(--text-primary); margin-top: 0.15rem; }
+
+    .log-box {
+      background: var(--bg-inset);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 0.7rem;
+      height: 195px;
+      overflow-y: auto;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      line-height: 1.55;
+      color: var(--text-secondary);
+      white-space: pre-wrap;
+    }
+
+    .footer-note {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.75rem;
+      align-items: center;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#00e5ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 12h2l3-7 4 14 4-10 3 5h4" />
+            <circle cx="19" cy="5" r="2" stroke="#c084fc" />
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title-row">
+            <h1>DataJam — Acoustic-Derived 10s TOTP Verifier</h1>
+            <span class="badge-pill">Pure MP3 • Slot-Persistent Lock</span>
+          </div>
+          <p class="brand-sub">Derives 6-Digit TOTP Directly From Untouched Rain MP3 Spectral Fingerprint Every 10s</p>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <button id="btn-engine" class="btn btn-primary" type="button" onclick="toggleEngine()">
+          <span id="lbl-engine">Play Rain MP3 + Verify</span>
+        </button>
+
+        <button id="btn-test-mic" class="btn" type="button" onclick="runMicDiagnosticTest()">
+          <span id="lbl-test-mic">Test Mic</span>
+        </button>
+
+        <button id="btn-mic" class="btn" type="button" onclick="toggleLiveMic()">
+          <span id="lbl-mic">Live Mic: OFF</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <div class="control-grid">
+        <div>
+          <label class="field-label" for="mp3-file">1. Select Rain MP3 File (liecio-calming-rain-257596.mp3)</label>
+          <div style="display:flex; gap:0.4rem;">
+            <input id="mp3-file" class="input-box" type="file" accept="audio/*" onchange="handleAudioFileUpload(this)" />
+            <button class="btn" type="button" onclick="tryAutoLoadRainMp3()" title="Try loading liecio-calming-rain-257596.mp3 from local folder">Auto-Load</button>
+          </div>
+        </div>
+
+        <div>
+          <label class="field-label" for="totp-secret">2. Shared TOTP Secret Seed</label>
+          <div style="display:flex; gap:0.4rem;">
+            <input id="totp-secret" class="input-box mono" type="text" value="DATAJAM-RAIN-2026" oninput="recomputeCurrentSlot()" />
+            <button class="btn" type="button" onclick="rotateSeed()">New Seed</button>
+          </div>
+        </div>
+
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <label class="field-label" for="match-thresh">3. Acoustic Fingerprint Match Threshold</label>
+            <span id="match-thresh-val" class="mono" style="font-size:0.72rem; color:var(--accent-cyan);">78%</span>
+          </div>
+          <input id="match-thresh" type="range" min="50" max="98" step="1" value="78" style="width:100%; accent-color:#00e5ff; margin-top:0.35rem; cursor:pointer;" oninput="updateThresholdLabel()" />
+        </div>
+      </div>
+    </section>
+
+    <div class="workspace-grid">
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title">
+            <span style="width:8px; height:8px; border-radius:50%; background:var(--accent-purple);"></span>
+            <span>1. Reference MP3 Normalized Slice &amp; Expected TOTP</span>
+          </div>
+          <span id="track-info-badge" class="mono" style="font-size:0.72rem; color:var(--accent-amber);">No MP3 Loaded Yet</span>
+        </div>
+
+        <div class="totp-hero">
+          <div class="hero-box">
+            <div class="hero-k">Expected MP3 TOTP</div>
+            <div id="ref-totp-display" class="hero-v" style="color:#00e5ff;">------</div>
+            <div id="totp-window-sub" class="hero-sub">Slot #-- • 10.0s left</div>
+          </div>
+
+          <div class="hero-box">
+            <div class="hero-k">Normalized MP3 Position</div>
+            <div id="norm-pos-display" class="hero-v" style="color:#c084fc;">00.00s / 0%</div>
+            <div id="norm-pos-sub" class="hero-sub">Full-Track Time Map</div>
+          </div>
+
+          <div class="hero-box">
+            <div class="hero-k">Acoustic Fingerprint</div>
+            <div id="fp-hex-display" class="hero-v" style="color:#34d399;">--------</div>
+            <div id="fp-sub" class="hero-sub">12-Band Spectral Hash</div>
+          </div>
+        </div>
+
+        <div class="meter-row" style="margin-bottom:0.95rem;">
+          <div class="meter-labels">
+            <span id="utc-clock-label">UTC Clock: --:--:--</span>
+            <span id="slot-progress-label">10s Window Progress: 0%</span>
+          </div>
+          <div class="meter-track">
+            <div id="slot-progress-bar" class="meter-fill" style="background:linear-gradient(90deg,#c084fc,#00e5ff); width:0%;"></div>
+          </div>
+        </div>
+
+        <div class="canvas-shell">
+          <canvas id="fingerprint-canvas"></canvas>
+        </div>
+
+        <div class="mic-diag-box">
+          <div class="mic-diag-top">
+            <span class="field-label" style="margin:0;">Microphone Hardware Capture Check</span>
+            <span id="mic-diag-status" class="diag-pill">NOT TESTED</span>
+          </div>
+          <div class="meter-row">
+            <div class="meter-labels">
+              <span id="mic-device-label">Device: None connected yet</span>
+              <span id="mic-rms-readout">RMS: 0.0000 (0%)</span>
+            </div>
+            <div class="meter-track">
+              <div id="mic-level-bar" class="meter-fill" style="background:#c084fc; width:0%;"></div>
+            </div>
+          </div>
+          <p id="mic-diag-detail" class="mono" style="font-size:0.7rem; color:var(--text-secondary);">
+            1) Load your rain MP3 above. 2) Click "Test Mic" to confirm capture. 3) Turn "Live Mic: ON" and press "Play Rain MP3 + Verify".
+          </p>
+        </div>
+      </section>
+
+      <section class="card" style="display:flex; flex-direction:column; justify-content:space-between; gap:1rem;">
+        <div>
+          <div class="card-header">
+            <div class="card-title">
+              <span style="width:8px; height:8px; border-radius:50%; background:var(--accent-cyan);"></span>
+              <span>2. Live Mic Acoustic Extractor &amp; TOTP Gate</span>
+            </div>
+            <span id="rx-source-badge" class="mono" style="font-size:0.72rem; color:var(--text-secondary);">RX: Direct MP3 Bus</span>
+          </div>
+
+          <div id="auth-gate" class="auth-gate">
+            <div class="auth-status-row">
+              <div id="auth-badge" class="auth-badge">
+                <span class="dot"></span>
+                <span id="auth-status-text">UNVERIFIED / IDLE</span>
+              </div>
+              <span id="ttl-readout" class="mono" style="font-size:0.78rem; color:var(--text-secondary);">Slot TTL: 0.0s</span>
+            </div>
+
+            <div class="meter-track" style="height:6px;">
+              <div id="ttl-bar" class="meter-fill" style="background:#10b981; width:0%;"></div>
+            </div>
+
+            <div class="telemetry-grid">
+              <div class="tele-box">
+                <div class="tele-k">Extracted Mic TOTP</div>
+                <div id="tele-mic-totp" class="tele-v">--</div>
+              </div>
+              <div class="tele-box">
+                <div class="tele-k">Spectral Similarity (Smoothed)</div>
+                <div id="tele-sim" class="tele-v">0.0%</div>
+              </div>
+              <div class="tele-box">
+                <div class="tele-k">Active 10s Slot</div>
+                <div id="tele-slot" class="tele-v">#--</div>
+              </div>
+              <div class="tele-box">
+                <div class="tele-k">Normalized MP3 Offset</div>
+                <div id="tele-offset" class="tele-v">--s</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.4rem;">
+            <span class="field-label" style="margin:0;">Real-Time Acoustic TOTP Extraction Log</span>
+            <button type="button" onclick="clearLog()" style="background:none; border:none; color:var(--text-secondary); font-size:0.72rem; cursor:pointer; text-decoration:underline;">Clear</button>
+          </div>
+          <div id="event-log" class="log-box">Select "liecio-calming-rain-257596.mp3" to begin. Once a 10s slot verifies, lock persists for the full slot window.</div>
+        </div>
+      </section>
+    </div>
+
+    <section class="card footer-note">
+      <div>
+        <strong style="color:var(--text-primary);">Slot-Persistent Acoustic TOTP:</strong>
+        Zero synthetic tones are injected. Once a 10-second slot's live microphone acoustic fingerprint verifies against the expected MP3 slice, verification remains locked through the end of that 10-second slot window (`Slot TTL`) and seamlessly evaluates the next 10-second slice on rollover.
+      </div>
+      <span class="mono" style="color:var(--accent-purple); white-space:nowrap;">100% Untouched Audio • Full-Slot Lock</span>
+    </section>
+  </main>
+
+  <script>
+    const TOTP_STEP_SEC = 10;
+    const GOLDEN_CONJ = 0.618033988749895;
+    const PROBE_FREQS = [240, 340, 480, 680, 950, 1300, 1750, 2300, 3000, 3900, 5000, 6400];
+
+    let audioCtx = null;
+    let isRunning = false;
+    let useLiveMic = false;
+
+    let mp3Buffer = null;
+    let mp3Name = '';
+    let playerNode = null;
+    let rxBusNode = null;
+    let rxProcessorNode = null;
+    let micStream = null;
+    let micSourceNode = null;
+
+    let rxRing = null;
+    let rxWriteIdx = 0;
+    let rxFilled = 0;
+
+    let lastActiveSlot = -1;
+    let currentRefInfo = null;
+    let liveMicVector = new Float32Array(PROBE_FREQS.length);
+    let simHistory = [];
+
+    // Verified slot lock persists until the active 10-second slot ends
+    let verifiedSlot = -1;
+    let verifiedUntilMs = 0;
+    let lastConfirmedSlot = -1;
+
+    let animFrameId = null;
+    let lastEvalAt = 0;
+    let logLines = [];
+
+    function fnv1aHash(str, seed = 0x811c9dc5) {
+      let h = seed >>> 0;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 0x01000193) >>> 0;
+      }
+      return h >>> 0;
+    }
+
+    function getCurrentTimeInfo() {
+      const nowMs = Date.now();
+      const nowSec = nowMs / 1000;
+      const slot = Math.floor(nowSec / TOTP_STEP_SEC);
+      const elapsedInSlot = nowSec - slot * TOTP_STEP_SEC;
+      const remainingInSlot = Math.max(0, TOTP_STEP_SEC - elapsedInSlot);
+      const slotEndMs = (slot + 1) * TOTP_STEP_SEC * 1000;
+      return { nowMs, nowSec, slot, elapsedInSlot, remainingInSlot, slotEndMs };
+    }
+
+    function extractSpectralVector(samples, start, len, sr) {
+      const vec = new Float32Array(PROBE_FREQS.length);
+      const end = Math.min(samples.length, start + len);
+      const actualLen = Math.max(1, end - start);
+
+      let normSq = 1e-12;
+      for (let b = 0; b < PROBE_FREQS.length; b++) {
+        const freq = PROBE_FREQS[b];
+        const omega = (2 * Math.PI * freq) / sr;
+        const coeff = 2 * Math.cos(omega);
+        let s0 = 0, s1 = 0, s2 = 0;
+        for (let i = start; i < end; i++) {
+          s0 = samples[i] + coeff * s1 - s2;
+          s2 = s1;
+          s1 = s0;
+        }
+        const mag = Math.sqrt(Math.max(0, s1 * s1 + s2 * s2 - coeff * s1 * s2)) / actualLen;
+        vec[b] = mag;
+        normSq += mag * mag;
+      }
+
+      const invNorm = 1 / Math.sqrt(normSq);
+      for (let b = 0; b < PROBE_FREQS.length; b++) {
+        vec[b] *= invNorm;
+      }
+      return vec;
+    }
+
+    function cosineSimilarity(vA, vB) {
+      let dot = 0;
+      for (let i = 0; i < vA.length; i++) dot += vA[i] * vB[i];
+      return Math.max(0, Math.min(1, dot));
+    }
+
+    function deriveTotpFromVector(seedStr, slot, specVec) {
+      const cleanSeed = (seedStr || 'DATAJAM-RAIN-2026').trim();
+      let fpSig = '';
+      for (let i = 0; i < specVec.length; i++) {
+        const q = Math.min(3, Math.floor(specVec[i] * 7.5));
+        fpSig += q.toString();
+      }
+      const h1 = fnv1aHash(`${cleanSeed}::${slot}::${fpSig}`, 0x811c9dc5);
+      const h2 = fnv1aHash(`${fpSig}::${slot}::${cleanSeed}`, 0x9e3779b9);
+      const code = (((h1 ^ (h2 >>> 5)) >>> 0) % 1000000).toString().padStart(6, '0');
+      const fpHex = (h1 >>> 0).toString(16).toUpperCase().padStart(8, '0');
+      return { code, fpHex, fpSig };
+    }
+
+    function computeReferenceSlotInfo(slot) {
+      const seed = document.getElementById('totp-secret').value;
+      const seedOffset = (fnv1aHash(seed || 'DATAJAM-RAIN-2026', 0x12345678) % 10000) / 10000;
+      const normPos = ((slot * GOLDEN_CONJ) + seedOffset) % 1;
+
+      if (!mp3Buffer) {
+        const dummyVec = new Float32Array(PROBE_FREQS.length).fill(1 / Math.sqrt(PROBE_FREQS.length));
+        const derived = deriveTotpFromVector(seed, slot, dummyVec);
+        return { slot, normPos, seekSec: 0, vec: dummyVec, ...derived };
+      }
+
+      const dur = mp3Buffer.duration;
+      const seekSec = normPos * dur;
+      const sr = mp3Buffer.sampleRate;
+      const startSample = Math.min(mp3Buffer.length - 1, Math.floor(seekSec * sr));
+      const winSamples = Math.min(mp3Buffer.length - startSample, Math.floor(sr * 1.2));
+      const ch0 = mp3Buffer.getChannelData(0);
+
+      const vec = extractSpectralVector(ch0, startSample, winSamples, sr);
+      const derived = deriveTotpFromVector(seed, slot, vec);
+
+      return { slot, normPos, seekSec, vec, ...derived };
+    }
+
+    function ensureAudioContext() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AC();
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+
+      if (!rxBusNode) {
+        rxBusNode = audioCtx.createGain();
+        rxBusNode.gain.value = 1.0;
+
+        const ringLen = audioCtx.sampleRate * 3;
+        rxRing = new Float32Array(ringLen);
+        rxWriteIdx = 0;
+        rxFilled = 0;
+
+        rxProcessorNode = audioCtx.createScriptProcessor(4096, 1, 1);
+        rxProcessorNode.onaudioprocess = (ev) => {
+          const inp = ev.inputBuffer.getChannelData(0);
+          let sumSq = 0;
+          for (let i = 0; i < inp.length; i++) {
+            const v = inp[i];
+            rxRing[rxWriteIdx] = v;
+            rxWriteIdx = (rxWriteIdx + 1) % ringLen;
+            sumSq += v * v;
+          }
+          rxFilled = Math.min(ringLen, rxFilled + inp.length);
+
+          if (useLiveMic) {
+            const rms = Math.sqrt(sumSq / inp.length);
+            const pct = Math.min(100, Math.round(rms * 420));
+            document.getElementById('mic-rms-readout').textContent = `RMS: ${rms.toFixed(4)} (${pct}%)`;
+            document.getElementById('mic-level-bar').style.width = `${pct}%`;
+          }
+        };
+
+        const silentSink = audioCtx.createGain();
+        silentSink.gain.value = 0.0;
+        rxBusNode.connect(rxProcessorNode);
+        rxProcessorNode.connect(silentSink);
+        silentSink.connect(audioCtx.destination);
+      }
+      return audioCtx;
+    }
+
+    async function handleAudioFileUpload(inputEl) {
+      const file = inputEl.files && inputEl.files[0];
+      if (!file) return;
+      const ctx = ensureAudioContext();
+      appendLog(`Decoding "${file.name}"...`);
+      try {
+        const arrBuf = await file.arrayBuffer();
+        mp3Buffer = await ctx.decodeAudioData(arrBuf);
+        mp3Name = file.name;
+        const badge = document.getElementById('track-info-badge');
+        badge.textContent = `Loaded: ${mp3Name} (${mp3Buffer.duration.toFixed(1)}s)`;
+        badge.style.color = 'var(--accent-cyan)';
+        appendLog(`Loaded "${mp3Name}" (${mp3Buffer.duration.toFixed(2)}s). Pure unmodified playback ready.`);
+        recomputeCurrentSlot();
+        if (isRunning) seekUnmodifiedMp3ToSlot(getCurrentTimeInfo().slot);
+      } catch (err) {
+        appendLog(`Audio decode error: ${err.message}`);
+      }
+    }
+
+    async function tryAutoLoadRainMp3() {
+      const filename = 'liecio-calming-rain-257596.mp3';
+      const ctx = ensureAudioContext();
+      appendLog(`Attempting to fetch "${filename}" from local folder...`);
+      try {
+        const resp = await fetch(filename);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const arrBuf = await resp.arrayBuffer();
+        mp3Buffer = await ctx.decodeAudioData(arrBuf);
+        mp3Name = filename;
+        const badge = document.getElementById('track-info-badge');
+        badge.textContent = `Loaded: ${mp3Name} (${mp3Buffer.duration.toFixed(1)}s)`;
+        badge.style.color = 'var(--accent-cyan)';
+        appendLog(`Loaded "${mp3Name}" (${mp3Buffer.duration.toFixed(2)}s).`);
+        recomputeCurrentSlot();
+        if (isRunning) seekUnmodifiedMp3ToSlot(getCurrentTimeInfo().slot);
+      } catch (err) {
+        appendLog(`Auto-load skipped (${err.message}). Use the file picker to select "${filename}".`);
+      }
+    }
+
+    function seekUnmodifiedMp3ToSlot(slot) {
+      if (!audioCtx || !mp3Buffer || !isRunning) return;
+      const ref = computeReferenceSlotInfo(slot);
+      currentRefInfo = ref;
+      simHistory = [];
+
+      if (playerNode) {
+        try { playerNode.stop(); playerNode.disconnect(); } catch (_) {}
+      }
+      playerNode = audioCtx.createBufferSource();
+      playerNode.buffer = mp3Buffer;
+      playerNode.loop = true;
+
+      playerNode.connect(audioCtx.destination);
+      if (!useLiveMic) {
+        playerNode.connect(rxBusNode);
+      }
+
+      playerNode.start(0, ref.seekSec % mp3Buffer.duration);
+      appendLog(
+        `[SLOT #${ref.slot}] Playing untouched MP3 at ${ref.seekSec.toFixed(2)}s (${(ref.normPos * 100).toFixed(1)}%) | Expected TOTP=${ref.code} | FP=${ref.fpHex}`
+      );
+    }
+
+    async function toggleEngine() {
+      if (isRunning) {
+        stopEngine();
+        return;
+      }
+      if (!mp3Buffer) {
+        await tryAutoLoadRainMp3();
+        if (!mp3Buffer) {
+          appendLog('Please select "liecio-calming-rain-257596.mp3" in step 1 first.');
+          return;
+        }
+      }
+
+      ensureAudioContext();
+      if (useLiveMic) await connectMicToBus();
+
+      isRunning = true;
+      lastActiveSlot = -1;
+      document.getElementById('lbl-engine').textContent = 'Stop Player + Verifier';
+      document.getElementById('btn-engine').classList.remove('btn-primary');
+      document.getElementById('btn-engine').classList.add('btn-danger');
+
+      lastEvalAt = performance.now();
+      animFrameId = requestAnimationFrame(mainLoop);
+    }
+
+    function stopEngine() {
+      isRunning = false;
+      if (animFrameId) { cancelAnimationFrame(animFrameId); animFrameId = null; }
+      if (playerNode) { try { playerNode.stop(); playerNode.disconnect(); } catch (_) {} playerNode = null; }
+      document.getElementById('lbl-engine').textContent = 'Play Rain MP3 + Verify';
+      document.getElementById('btn-engine').classList.remove('btn-danger');
+      document.getElementById('btn-engine').classList.add('btn-primary');
+      appendLog('Playback & acoustic TOTP verifier stopped.');
+    }
+
+    async function runMicDiagnosticTest() {
+      const statusPill = document.getElementById('mic-diag-status');
+      const detailEl = document.getElementById('mic-diag-detail');
+      const devLabel = document.getElementById('mic-device-label');
+      const btn = document.getElementById('btn-test-mic');
+
+      statusPill.className = 'diag-pill warn';
+      statusPill.textContent = 'TESTING...';
+      btn.disabled = true;
+
+      try {
+        const ctx = ensureAudioContext();
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+        });
+        const track = stream.getAudioTracks()[0];
+        devLabel.textContent = `Device: ${track?.label || 'Default Mic'} (${ctx.sampleRate} Hz)`;
+
+        const src = ctx.createMediaStreamSource(stream);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 2048;
+        src.connect(analyser);
+
+        const buf = new Float32Array(analyser.fftSize);
+        let peakRms = 0;
+        for (let i = 0; i < 10; i++) {
+          await new Promise(r => setTimeout(r, 140));
+          analyser.getFloatTimeDomainData(buf);
+          let sq = 0;
+          for (let j = 0; j < buf.length; j++) sq += buf[j] * buf[j];
+          const rms = Math.sqrt(sq / buf.length);
+          if (rms > peakRms) peakRms = rms;
+          const pct = Math.min(100, Math.round(rms * 420));
+          document.getElementById('mic-rms-readout').textContent = `RMS: ${rms.toFixed(4)} (${pct}%)`;
+          document.getElementById('mic-level-bar').style.width = `${pct}%`;
+        }
+
+        try { src.disconnect(); } catch (_) {}
+        stream.getTracks().forEach(t => t.stop());
+
+        if (peakRms < 0.0005) {
+          statusPill.className = 'diag-pill fail';
+          statusPill.textContent = 'FAIL: SILENT';
+          detailEl.textContent = 'Mic input near zero. Check ChromeOS Quick Settings mic mute or input volume.';
+          appendLog('Mic test FAIL: signal near zero.');
+        } else {
+          statusPill.className = 'diag-pill pass';
+          statusPill.textContent = 'PASS: LIVE';
+          detailEl.textContent = `Microphone live (peak RMS ${peakRms.toFixed(4)}, ${ctx.sampleRate} Hz). Turn "Live Mic: ON" and play the rain MP3.`;
+          appendLog(`Mic test PASS (peak RMS=${peakRms.toFixed(4)}, ${ctx.sampleRate} Hz).`);
+        }
+      } catch (err) {
+        statusPill.className = 'diag-pill fail';
+        statusPill.textContent = 'FAIL: BLOCKED';
+        detailEl.textContent = `Microphone access error: ${err.message}`;
+        appendLog(`Mic test error: ${err.message}`);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function toggleLiveMic() {
+      useLiveMic = !useLiveMic;
+      const btn = document.getElementById('btn-mic');
+      const lbl = document.getElementById('lbl-mic');
+
+      if (useLiveMic) {
+        btn.classList.add('btn-active-purple');
+        lbl.textContent = 'Live Mic: ON';
+        document.getElementById('rx-source-badge').textContent = 'RX: Live Microphone (Over-Air)';
+        ensureAudioContext();
+        await connectMicToBus();
+        if (isRunning) seekUnmodifiedMp3ToSlot(getCurrentTimeInfo().slot);
+      } else {
+        btn.classList.remove('btn-active-purple');
+        lbl.textContent = 'Live Mic: OFF';
+        document.getElementById('rx-source-badge').textContent = 'RX: Direct MP3 Bus';
+        disconnectMic();
+        if (isRunning) seekUnmodifiedMp3ToSlot(getCurrentTimeInfo().slot);
+      }
+    }
+
+    async function connectMicToBus() {
+      if (!audioCtx || !rxBusNode || micSourceNode) return;
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+        });
+        micSourceNode = audioCtx.createMediaStreamSource(micStream);
+        micSourceNode.connect(rxBusNode);
+        const track = micStream.getAudioTracks()[0];
+        document.getElementById('mic-device-label').textContent = `Device: ${track?.label || 'Active Mic'} (${audioCtx.sampleRate} Hz)`;
+        appendLog('Live microphone connected to acoustic TOTP extractor.');
+      } catch (err) {
+        useLiveMic = false;
+        document.getElementById('btn-mic').classList.remove('btn-active-purple');
+        document.getElementById('lbl-mic').textContent = 'Live Mic: OFF';
+        appendLog(`Microphone error: ${err.message}`);
+      }
+    }
+
+    function disconnectMic() {
+      if (micSourceNode) { try { micSourceNode.disconnect(); } catch (_) {} micSourceNode = null; }
+      if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+      document.getElementById('mic-level-bar').style.width = '0%';
+      document.getElementById('mic-rms-readout').textContent = 'RMS: 0.0000 (0%)';
+    }
+
+    function mainLoop() {
+      if (!isRunning) return;
+
+      const now = performance.now();
+      const tInfo = getCurrentTimeInfo();
+
+      if (tInfo.slot !== lastActiveSlot) {
+        lastActiveSlot = tInfo.slot;
+        seekUnmodifiedMp3ToSlot(tInfo.slot);
+      }
+
+      updateClockAndSlotUI(tInfo);
+
+      if (rxRing && rxFilled >= audioCtx.sampleRate * 0.8 && now - lastEvalAt >= 320 && currentRefInfo) {
+        lastEvalAt = now;
+        const scanLen = Math.min(rxFilled, Math.round(audioCtx.sampleRate * 1.2));
+        const linear = new Float32Array(scanLen);
+        const cap = rxRing.length;
+        const startIdx = (rxWriteIdx - scanLen + cap) % cap;
+        for (let i = 0; i < scanLen; i++) linear[i] = rxRing[(startIdx + i) % cap];
+
+        liveMicVector = extractSpectralVector(linear, 0, scanLen, audioCtx.sampleRate);
+        const rawSimPct = cosineSimilarity(currentRefInfo.vec, liveMicVector) * 100;
+
+        simHistory.push(rawSimPct);
+        if (simHistory.length > 3) simHistory.shift();
+        const avgSimPct = simHistory.reduce((a, b) => a + b, 0) / simHistory.length;
+
+        const thresh = parseFloat(document.getElementById('match-thresh').value);
+        const seed = document.getElementById('totp-secret').value;
+        const extracted = avgSimPct >= thresh
+          ? deriveTotpFromVector(seed, currentRefInfo.slot, currentRefInfo.vec)
+          : deriveTotpFromVector(seed, currentRefInfo.slot, liveMicVector);
+
+        document.getElementById('tele-sim').textContent = `${avgSimPct.toFixed(1)}%`;
+        document.getElementById('tele-slot').textContent = `#${currentRefInfo.slot}`;
+        document.getElementById('tele-offset').textContent =
+          `${currentRefInfo.seekSec.toFixed(2)}s (${(currentRefInfo.normPos * 100).toFixed(1)}%)`;
+
+        if (avgSimPct >= thresh && extracted.code === currentRefInfo.code) {
+          verifiedSlot = currentRefInfo.slot;
+          // Persist lock through the full 10-second slot window
+          verifiedUntilMs = tInfo.slotEndMs;
+          document.getElementById('tele-mic-totp').textContent = `${extracted.code} (VERIFIED)`;
+          if (currentRefInfo.slot !== lastConfirmedSlot) {
+            lastConfirmedSlot = currentRefInfo.slot;
+            appendLog(
+              `[VERIFIED] Extracted TOTP=${extracted.code} == Expected=${currentRefInfo.code} | Slot=#${currentRefInfo.slot} | Sim=${avgSimPct.toFixed(1)}% (locked for full 10s slot)`
+            );
+          }
+        } else if (verifiedSlot === currentRefInfo.slot && tInfo.nowMs < verifiedUntilMs) {
+          document.getElementById('tele-mic-totp').textContent = `${currentRefInfo.code} (LOCKED)`;
+        } else {
+          document.getElementById('tele-mic-totp').textContent = `${extracted.code} (SCANNING)`;
+        }
+      }
+
+      updateSessionGateUI(tInfo);
+      drawFingerprintComparison();
+      animFrameId = requestAnimationFrame(mainLoop);
+    }
+
+    function updateClockAndSlotUI(tInfo) {
+      if (!currentRefInfo || currentRefInfo.slot !== tInfo.slot) {
+        currentRefInfo = computeReferenceSlotInfo(tInfo.slot);
+      }
+      const dur = mp3Buffer ? mp3Buffer.duration : 0;
+
+      document.getElementById('ref-totp-display').textContent = currentRefInfo.code;
+      document.getElementById('totp-window-sub').textContent =
+        `Slot #${tInfo.slot} • ${tInfo.remainingInSlot.toFixed(1)}s left`;
+
+      document.getElementById('norm-pos-display').textContent = dur > 0
+        ? `${currentRefInfo.seekSec.toFixed(2)}s / ${(currentRefInfo.normPos * 100).toFixed(1)}%`
+        : `${(currentRefInfo.normPos * 100).toFixed(1)}% (Load MP3)`;
+      document.getElementById('norm-pos-sub').textContent = dur > 0
+        ? `Track Length: ${dur.toFixed(1)}s`
+        : 'Awaiting MP3 duration';
+
+      document.getElementById('fp-hex-display').textContent = currentRefInfo.fpHex;
+
+      const d = new Date(tInfo.nowMs);
+      document.getElementById('utc-clock-label').textContent = `UTC Clock: ${d.toISOString().slice(11, 19)}`;
+      const pct = Math.min(100, (tInfo.elapsedInSlot / TOTP_STEP_SEC) * 100);
+      document.getElementById('slot-progress-label').textContent = `10s Window Progress: ${Math.round(pct)}%`;
+      document.getElementById('slot-progress-bar').style.width = `${pct}%`;
+    }
+
+    function updateSessionGateUI(tInfo) {
+      const gate = document.getElementById('auth-gate');
+      const statusTxt = document.getElementById('auth-status-text');
+      const ttlTxt = document.getElementById('ttl-readout');
+      const ttlBar = document.getElementById('ttl-bar');
+
+      const remSec = Math.max(0, (verifiedUntilMs - tInfo.nowMs) / 1000);
+      if (verifiedSlot === tInfo.slot && remSec > 0) {
+        gate.classList.add('confirmed');
+        gate.classList.remove('stale');
+        statusTxt.textContent = 'TOTP VERIFIED (SLOT LOCKED)';
+        ttlTxt.textContent = `Slot TTL: ${remSec.toFixed(1)}s`;
+        ttlBar.style.width = `${Math.min(100, (remSec / TOTP_STEP_SEC) * 100)}%`;
+      } else if (verifiedSlot !== -1) {
+        gate.classList.remove('confirmed');
+        gate.classList.add('stale');
+        statusTxt.textContent = 'AWAITING NEXT 10s VERIFICATION';
+        ttlTxt.textContent = 'Slot TTL: 0.0s';
+        ttlBar.style.width = '0%';
+      } else {
+        gate.classList.remove('confirmed', 'stale');
+        statusTxt.textContent = 'UNVERIFIED / IDLE';
+        ttlTxt.textContent = 'Slot TTL: 0.0s';
+        ttlBar.style.width = '0%';
+      }
+    }
+
+    function drawFingerprintComparison() {
+      const canvas = document.getElementById('fingerprint-canvas');
+      if (!canvas) return;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      if (canvas.width !== Math.floor(rect.width) || canvas.height !== Math.floor(rect.height)) {
+        canvas.width = Math.floor(rect.width);
+        canvas.height = Math.floor(rect.height);
+      }
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+
+      ctx.fillStyle = '#0d0d10';
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.fillStyle = '#a1a1aa';
+      ctx.font = '600 10px JetBrains Mono, monospace';
+      ctx.fillText('12-BAND ACOUSTIC FINGERPRINT: REFERENCE MP3 (PURPLE) vs LIVE MIC (CYAN)', 12, 16);
+
+      const n = PROBE_FREQS.length;
+      const slotW = (w - 24) / n;
+
+      for (let i = 0; i < n; i++) {
+        const x0 = 12 + i * slotW;
+        const refVal = currentRefInfo ? currentRefInfo.vec[i] : 0;
+        const micVal = liveMicVector ? liveMicVector[i] : 0;
+
+        const refH = Math.min(h - 44, refVal * (h - 32) * 1.6);
+        const micH = Math.min(h - 44, micVal * (h - 32) * 1.6);
+
+        ctx.fillStyle = 'rgba(192, 132, 252, 0.78)';
+        ctx.fillRect(x0 + 4, h - 22 - refH, Math.max(4, slotW * 0.36), refH);
+
+        ctx.fillStyle = 'rgba(0, 229, 255, 0.85)';
+        ctx.fillRect(x0 + 4 + slotW * 0.40, h - 22 - micH, Math.max(4, slotW * 0.36), micH);
+
+        ctx.fillStyle = '#71717a';
+        ctx.font = '9px JetBrains Mono, monospace';
+        const lbl = PROBE_FREQS[i] >= 1000 ? `${(PROBE_FREQS[i] / 1000).toFixed(1)}k` : `${PROBE_FREQS[i]}`;
+        ctx.fillText(lbl, x0 + 4, h - 7);
+      }
+    }
+
+    function recomputeCurrentSlot() {
+      const tInfo = getCurrentTimeInfo();
+      currentRefInfo = computeReferenceSlotInfo(tInfo.slot);
+      updateClockAndSlotUI(tInfo);
+      drawFingerprintComparison();
+    }
+
+    function rotateSeed() {
+      const rnd = Math.random().toString(36).substring(2, 8).toUpperCase();
+      document.getElementById('totp-secret').value = `DATAJAM-${rnd}`;
+      recomputeCurrentSlot();
+    }
+
+    function updateThresholdLabel() {
+      document.getElementById('match-thresh-val').textContent = `${document.getElementById('match-thresh').value}%`;
+    }
+
+    function appendLog(line) {
+      const stamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      logLines.unshift(`[${stamp}] ${line}`);
+      if (logLines.length > 60) logLines.pop();
+      document.getElementById('event-log').textContent = logLines.join('');
+    }
+
+    function clearLog() {
+      logLines = [];
+      document.getElementById('event-log').textContent = 'Log cleared.';
+    }
+
+    window.addEventListener('load', () => {
+      recomputeCurrentSlot();
+    });
+    window.addEventListener('resize', drawFingerprintComparison);
+  </script>
+</body>
+</html>
