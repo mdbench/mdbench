@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>mdbench — Project Showcase</title>
+<style>
+  :root {
+    --bg-void: #000000;
+    --bg-panel: #080808;
+    --bg-card: #111111;
+    --bg-header: #161616;
+    --bg-hover: #1d1d1d;
+    --bg-active: #262626;
+    --border-subtle: #1c1c1c;
+    --border-strong: #2c2c2c;
+    --text-primary: #ebebeb;
+    --text-secondary: #8a8a8a;
+    --text-muted: #525252;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background-color: var(--bg-void);
+    color: var(--text-primary);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    height: 100vh;
+    display: flex;
+    overflow: hidden;
+  }
+
+  /* Sidebar */
+  aside {
+    width: 300px;
+    min-width: 260px;
+    background-color: var(--bg-panel);
+    border-right: 1px solid var(--border-subtle);
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+
+  .sidebar-header {
+    padding: 20px;
+    border-bottom: 1px solid var(--border-subtle);
+    background-color: var(--bg-void);
+  }
+
+  .sidebar-header h1 {
+    font-size: 0.95rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-primary);
+  }
+
+  .sidebar-header p {
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+    margin-top: 4px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  .project-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 12px;
+  }
+
+  .project-list::-webkit-scrollbar {
+    width: 6px;
+  }
+  .project-list::-webkit-scrollbar-track {
+    background: var(--bg-panel);
+  }
+  .project-list::-webkit-scrollbar-thumb {
+    background: var(--border-strong);
+    border-radius: 3px;
+  }
+
+  .group {
+    margin-bottom: 18px;
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+
+  .group-title {
+    padding: 10px 14px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    background-color: var(--bg-header);
+    border-bottom: 1px solid var(--border-subtle);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .group-count {
+    background-color: var(--bg-hover);
+    color: var(--text-secondary);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 0.68rem;
+  }
+
+  .item-list {
+    list-style: none;
+  }
+
+  .project-item {
+    padding: 10px 14px;
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+    cursor: pointer;
+    border-bottom: 1px solid #181818;
+    transition: background-color 0.15s ease, color 0.15s ease;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .project-item:last-child {
+    border-bottom: none;
+  }
+
+  .project-item:hover {
+    background-color: var(--bg-hover);
+    color: var(--text-primary);
+  }
+
+  .project-item.active {
+    background-color: var(--bg-active);
+    color: #ffffff;
+    font-weight: 500;
+    border-left: 3px solid #777777;
+  }
+
+  /* Main Stage */
+  main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    background-color: var(--bg-void);
+    height: 100%;
+    position: relative;
+  }
+
+  .topbar {
+    height: 48px;
+    background-color: var(--bg-panel);
+    border-bottom: 1px solid var(--border-subtle);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 20px;
+    font-size: 0.8rem;
+  }
+
+  .current-path {
+    color: var(--text-secondary);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  .open-external {
+    color: var(--text-secondary);
+    text-decoration: none;
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-strong);
+    padding: 5px 10px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    transition: all 0.15s ease;
+    display: none;
+  }
+
+  .open-external:hover {
+    background-color: var(--bg-hover);
+    color: var(--text-primary);
+  }
+
+  .viewer-container {
+    flex: 1;
+    position: relative;
+    background-color: var(--bg-void);
+  }
+
+  iframe {
+    width: 100%;
+    height: 100%;
+    border: none;
+    background-color: #000000;
+    display: none;
+  }
+
+  /* Loader & Empty States */
+  .overlay-state {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--bg-void);
+    color: var(--text-secondary);
+    gap: 14px;
+    z-index: 10;
+    padding: 20px;
+    text-align: center;
+  }
+
+  .spinner {
+    width: 28px;
+    height: 28px;
+    border: 2px solid var(--border-strong);
+    border-top-color: var(--text-primary);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  .status-text {
+    font-size: 0.85rem;
+    letter-spacing: 0.03em;
+    max-width: 460px;
+    line-height: 1.5;
+  }
+
+  @media (max-width: 768px) {
+    body {
+      flex-direction: column;
+    }
+    aside {
+      width: 100%;
+      height: 40vh;
+      border-right: none;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    main {
+      height: 60vh;
+    }
+  }
+</style>
+</head>
+<body>
+
+  <aside>
+    <div class="sidebar-header">
+      <h1>Projects</h1>
+      <p id="repoLabel">mdbench/mdbench/projects</p>
+    </div>
+    <div id="projectList" class="project-list"></div>
+  </aside>
+
+  <main>
+    <div class="topbar">
+      <span id="currentPath" class="current-path">No project selected</span>
+      <a id="openExternal" class="open-external" href="#" target="_blank" rel="noopener">Open in New Tab ↗</a>
+    </div>
+    <div class="viewer-container">
+      <div id="loaderOverlay" class="overlay-state">
+        <div class="spinner"></div>
+        <div id="loaderText" class="status-text">Iterating /projects subfolders...</div>
+      </div>
+      <iframe id="projectFrame" title="Project Viewer"></iframe>
+    </div>
+  </main>
+
+  <script>
+    const GITHUB_OWNER = 'mdbench';
+    const GITHUB_REPO  = 'mdbench';
+
+    const projectListEl  = document.getElementById('projectList');
+    const loaderOverlay  = document.getElementById('loaderOverlay');
+    const loaderText     = document.getElementById('loaderText');
+    const projectFrame   = document.getElementById('projectFrame');
+    const currentPathEl  = document.getElementById('currentPath');
+    const openExternalEl = document.getElementById('openExternal');
+    const repoLabelEl    = document.getElementById('repoLabel');
+
+    async function resolveBranch() {
+      try {
+        const metaRes = await fetch(`https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}`);
+        if (metaRes.ok) {
+          const meta = await metaRes.json();
+          if (meta.default_branch) return meta.default_branch;
+        }
+      } catch (_) {}
+
+      for (const candidate of ['main', 'master', 'gh-pages']) {
+        const check = await fetch(`https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/branches/${candidate}`);
+        if (check.ok) return candidate;
+      }
+      throw new Error('Could not resolve repository branch');
+    }
+
+    async function loadProjects() {
+      repoLabelEl.textContent = `${GITHUB_OWNER}/${GITHUB_REPO}/projects`;
+
+      try {
+        const branch = await resolveBranch();
+        const res = await fetch(`https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/git/trees/${encodeURIComponent(branch)}?recursive=1`);
+        if (!res.ok) throw new Error(`GitHub API returned ${res.status}`);
+
+        const data = await res.json();
+        const groupsMap = new Map();
+
+        (data.tree || []).forEach(entry => {
+          if (entry.type !== 'blob') return;
+          if (!entry.path.startsWith('projects/')) return;
+
+          const parts = entry.path.split('/');
+          if (parts.length < 3) return;
+
+          const subfolder = parts[1];
+          const subPath = parts.slice(2).join('/');
+
+          const isDirectHtml = parts.length === 3 && /\.html?$/i.test(subPath);
+          const isNestedIndex = parts.length === 4 && /^index\.html?$/i.test(parts[3]);
+
+          if (!isDirectHtml && !isNestedIndex) return;
+
+          const displayName = isNestedIndex
+            ? parts[2]
+            : subPath.replace(/\.html?$/i, '');
+
+          if (!groupsMap.has(subfolder)) {
+            groupsMap.set(subfolder, []);
+          }
+
+          groupsMap.get(subfolder).push({
+            name: displayName,
+            url: entry.path
+          });
+        });
+
+        const groups = Array.from(groupsMap.entries())
+          .sort((a, b) => a[0].localeCompare(b[0]))
+          .map(([group, items]) => ({
+            group,
+            items: items.sort((a, b) => a.name.localeCompare(b.name))
+          }));
+
+        renderGroups(groups);
+      } catch (err) {
+        loaderOverlay.innerHTML = `
+          <div class="status-text">
+            Could not load /projects tree from mdbench/mdbench (${escapeHtml(err.message)}).
+          </div>`;
+      }
+    }
+
+    function renderGroups(groups) {
+      projectListEl.innerHTML = '';
+
+      if (groups.length === 0) {
+        loaderOverlay.innerHTML = `<div class="status-text">No HTML projects found inside /projects subfolders.</div>`;
+        return;
+      }
+
+      groups.forEach(group => {
+        const groupEl = document.createElement('div');
+        groupEl.className = 'group';
+
+        const titleEl = document.createElement('div');
+        titleEl.className = 'group-title';
+        titleEl.innerHTML = `
+          <span>${escapeHtml(group.group)}</span>
+          <span class="group-count">${group.items.length}</span>
+        `;
+
+        const ul = document.createElement('ul');
+        ul.className = 'item-list';
+
+        group.items.forEach(item => {
+          const li = document.createElement('li');
+          li.className = 'project-item';
+          li.textContent = item.name;
+          li.addEventListener('click', () => selectProject(li, item));
+          ul.appendChild(li);
+        });
+
+        groupEl.appendChild(titleEl);
+        groupEl.appendChild(ul);
+        projectListEl.appendChild(groupEl);
+      });
+
+      loaderOverlay.innerHTML = `<div class="status-text">Select a project from the list to launch</div>`;
+    }
+
+    function selectProject(element, item) {
+      document.querySelectorAll('.project-item').forEach(el => el.classList.remove('active'));
+      element.classList.add('active');
+
+      loaderOverlay.style.display = 'flex';
+      loaderOverlay.innerHTML = `
+        <div class="spinner"></div>
+        <div class="status-text">Loading ${escapeHtml(item.name)}...</div>
+      `;
+      projectFrame.style.display = 'none';
+
+      currentPathEl.textContent = '/' + item.url;
+      openExternalEl.href = item.url;
+      openExternalEl.style.display = 'inline-block';
+
+      projectFrame.onload = () => {
+        loaderOverlay.style.display = 'none';
+        projectFrame.style.display = 'block';
+      };
+
+      projectFrame.src = item.url;
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    loadProjects();
+  </script>
+</body>
+</html>
