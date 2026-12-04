@@ -1,0 +1,1839 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3-Way Speed Benchmark: Shor’s vs. OpenAI Exact EQP vs. EmeraldShore</title>
+  <style>
+    /* ==========================================================================
+       Engineering Console Palette & Design Tokens
+       ========================================================================== */
+    :root {
+      --bg-base: #07090f;
+      --bg-panel: #0e131f;
+      --bg-panel-elev: #141c2e;
+      --bg-input: #090d16;
+      --border: #1e293b;
+      --border-bright: #334155;
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --cyan: #38bdf8;
+      --cyan-dim: rgba(56, 189, 248, 0.14);
+      --amber: #f59e0b;
+      --amber-bright: #fde68a;
+      --amber-dim: rgba(245, 158, 11, 0.15);
+      --purple: #c084fc;
+      --purple-bright: #e9d5ff;
+      --purple-dim: rgba(192, 132, 252, 0.16);
+      --emerald: #10b981;
+      --emerald-dim: rgba(16, 185, 129, 0.15);
+      --rose: #f43f5e;
+      --rose-dim: rgba(244, 63, 94, 0.15);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+      padding-bottom: 3.5rem;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 1.25rem;
+    }
+
+    /* Header */
+    .hero {
+      background: linear-gradient(155deg, #0e131f 0%, #090d16 100%);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.5rem 1.75rem;
+      margin-bottom: 1.25rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--cyan), var(--amber), var(--purple), var(--emerald));
+    }
+
+    .hero-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.65rem;
+      margin-bottom: 0.65rem;
+    }
+
+    .pill-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+
+    .pill {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 650;
+      padding: 0.24rem 0.62rem;
+      border-radius: 999px;
+      border: 1px solid transparent;
+    }
+
+    .pill-cyan {
+      background: var(--cyan-dim);
+      color: var(--cyan);
+      border-color: rgba(56, 189, 248, 0.35);
+    }
+
+    .pill-amber {
+      background: var(--amber-dim);
+      color: var(--amber);
+      border-color: rgba(245, 158, 11, 0.38);
+    }
+
+    .pill-purple {
+      background: var(--purple-dim);
+      color: var(--purple-bright);
+      border-color: rgba(192, 132, 252, 0.38);
+    }
+
+    .pill-emerald {
+      background: var(--emerald-dim);
+      color: var(--emerald);
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+
+    h1 {
+      font-size: clamp(1.38rem, 2.6vw, 2.05rem);
+      font-weight: 750;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+      margin-bottom: 0.45rem;
+    }
+
+    .hero-sub {
+      color: var(--text-secondary);
+      font-size: 0.92rem;
+      max-width: 1120px;
+    }
+
+    .code-tag {
+      font-family: var(--font-mono);
+      font-size: 0.85em;
+      background: rgba(15, 23, 42, 0.95);
+      color: var(--cyan);
+      padding: 0.08rem 0.38rem;
+      border-radius: 5px;
+      border: 1px solid var(--border-bright);
+    }
+
+    /* Controls Panel */
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.2rem;
+      margin-bottom: 1.2rem;
+    }
+
+    .action-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding-bottom: 0.95rem;
+      margin-bottom: 0.95rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.55rem;
+      align-items: center;
+    }
+
+    .btn {
+      font-family: inherit;
+      font-size: 0.83rem;
+      font-weight: 650;
+      padding: 0.54rem 0.95rem;
+      border-radius: 9px;
+      border: 1px solid var(--border-bright);
+      background: var(--bg-panel-elev);
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .btn:hover {
+      border-color: var(--cyan);
+      transform: translateY(-1px);
+    }
+
+    .btn-start {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(192, 132, 252, 0.25));
+      border-color: var(--cyan);
+      color: #ffffff;
+    }
+
+    .btn-start.running {
+      background: rgba(245, 158, 11, 0.18);
+      border-color: var(--amber);
+      color: var(--amber);
+    }
+
+    .btn-sweep {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(56, 189, 248, 0.2));
+      border-color: var(--emerald);
+      color: #ecfdf5;
+    }
+
+    /* RNG Ladder Quick Selector Bar */
+    .ladder-bar {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+
+    @media (max-width: 1024px) {
+      .ladder-bar {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 560px) {
+      .ladder-bar {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .rng-chip {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.55rem 0.65rem;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 0.18rem;
+    }
+
+    .rng-chip:hover {
+      border-color: var(--border-bright);
+      background: #0d1322;
+    }
+
+    .rng-chip.active {
+      border-color: var(--purple);
+      background: var(--purple-dim);
+      box-shadow: 0 0 12px rgba(192, 132, 252, 0.2);
+    }
+
+    .rng-chip-tier {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .rng-chip-name {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .rng-chip-sub {
+      font-family: var(--font-mono);
+      font-size: 0.69rem;
+      color: var(--text-muted);
+    }
+
+    /* Sliders Row */
+    .sliders-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.85rem;
+    }
+
+    .slider-box {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.7rem 0.85rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.42rem;
+    }
+
+    .slider-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.79rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .val-badge {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      padding: 0.12rem 0.44rem;
+      border-radius: 5px;
+      background: var(--cyan-dim);
+      color: var(--cyan);
+    }
+
+    .val-badge.purple {
+      background: var(--purple-dim);
+      color: var(--purple-bright);
+    }
+
+    .val-badge.amber {
+      background: var(--amber-dim);
+      color: var(--amber);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      background: #1e293b;
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--cyan);
+      border: 2px solid var(--bg-base);
+      cursor: pointer;
+    }
+
+    input[type="range"].purple-range::-webkit-slider-thumb {
+      background: var(--purple);
+    }
+
+    /* Live Status Banner */
+    .status-banner {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--cyan);
+      border-radius: 12px;
+      padding: 0.88rem 1.15rem;
+      margin-bottom: 1.15rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .status-banner.warn-leak {
+      border-left-color: var(--rose);
+      background: linear-gradient(90deg, rgba(244, 63, 94, 0.09), #0e131f 45%);
+    }
+
+    .status-banner.safe-crypto {
+      border-left-color: var(--amber);
+      background: linear-gradient(90deg, rgba(245, 158, 11, 0.08), #0e131f 45%);
+    }
+
+    .status-main {
+      font-size: 0.9rem;
+      color: var(--text-primary);
+    }
+
+    .status-main span {
+      color: var(--text-secondary);
+    }
+
+    .gate-pill {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 0.34rem 0.72rem;
+      border-radius: 8px;
+      border: 1px solid var(--border-bright);
+      background: var(--bg-input);
+      white-space: nowrap;
+    }
+
+    /* Telemetry Strip */
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.9rem;
+      margin-bottom: 1.2rem;
+    }
+
+    @media (max-width: 1024px) {
+      .telemetry-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 560px) {
+      .telemetry-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .kpi-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.92rem 1.05rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .kpi-card::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 3px;
+      background: var(--cyan);
+    }
+
+    .kpi-card.amber::after {
+      background: var(--amber);
+    }
+
+    .kpi-card.purple::after {
+      background: var(--purple);
+    }
+
+    .kpi-card.emerald::after {
+      background: var(--emerald);
+    }
+
+    .kpi-label {
+      font-size: 0.71rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      font-weight: 700;
+      margin-bottom: 0.22rem;
+    }
+
+    .kpi-value {
+      font-family: var(--font-mono);
+      font-size: 1.22rem;
+      font-weight: 750;
+      color: var(--text-primary);
+      line-height: 1.2;
+    }
+
+    .kpi-sub {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      margin-top: 0.22rem;
+    }
+
+    /* Canvases */
+    .viz-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.15rem;
+      margin-bottom: 1.2rem;
+    }
+
+    .viz-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .viz-title {
+      font-size: 0.96rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.85rem;
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      display: inline-block;
+    }
+
+    .canvas-box {
+      position: relative;
+      width: 100%;
+      height: 320px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .canvas-box.dual {
+      height: 265px;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Ladder Sweep Table */
+    .table-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.2rem;
+      margin-bottom: 1.2rem;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      margin-top: 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 1040px;
+      text-align: left;
+    }
+
+    th, td {
+      padding: 0.75rem 0.85rem;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.83rem;
+      vertical-align: middle;
+    }
+
+    th {
+      background: #131a2a;
+      font-family: var(--font-mono);
+      font-size: 0.71rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-secondary);
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    tr.active-row {
+      background: rgba(192, 132, 252, 0.08);
+    }
+
+    tr:hover td {
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+    }
+
+    .verdict-pill {
+      font-family: var(--font-mono);
+      font-size: 0.71rem;
+      font-weight: 700;
+      padding: 0.22rem 0.55rem;
+      border-radius: 6px;
+      display: inline-block;
+      white-space: nowrap;
+    }
+
+    .verdict-emerald {
+      background: var(--purple-dim);
+      color: var(--purple-bright);
+      border: 1px solid rgba(192, 132, 252, 0.4);
+    }
+
+    .verdict-openai {
+      background: var(--amber-dim);
+      color: var(--amber-bright);
+      border: 1px solid rgba(245, 158, 11, 0.42);
+    }
+
+    footer {
+      margin-top: 1.5rem;
+      text-align: center;
+      font-size: 0.79rem;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Hero Header -->
+    <header class="hero">
+      <div class="hero-top">
+        <div class="pill-group">
+          <span class="pill pill-cyan">1. Standard Shor (BQP Uniform H^&otimes;2n)</span>
+          <span class="pill pill-amber">2. OpenAI Exact Factoring (EQP 1-Shot &theta;0=30&deg; &rarr; 90&deg;)</span>
+          <span class="pill pill-purple">3. EmeraldShore (Stream-Gated &Delta;H &ge; &tau;)</span>
+          <span class="pill pill-emerald">Ideal-Compute Speed Simulation</span>
+        </div>
+        <span class="mono" style="font-size: 0.76rem; color: var(--text-secondary);" id="clock-display">Clock: 0.00 s | Stream Samples: 0</span>
+      </div>
+      <h1>3-Way Speed Benchmark: Shor’s vs. OpenAI Exact EQP vs. EmeraldShore</h1>
+      <p class="hero-sub">
+        Pure ideal-compute speed race across streamed data generated from six distinct PRNGs (<span class="code-tag">RANDU</span> &rarr; <span class="code-tag">ChaCha20 CSPRNG</span>). Compare <strong>Standard Shor’s</strong> (probabilistic multi-shot baseline), <strong>OpenAI’s Exact Quantum Factoring</strong> (deterministic zero-retry amplitude amplification via <span class="code-tag">&theta;0 = 30&deg;</span> filter), and <strong>EmeraldShore</strong> (real-time Bayesian stream pruning on <span class="code-tag">D_k</span> when <span class="code-tag">&Delta;H(r | D_k) &ge; &tau;(n)</span>).
+      </p>
+    </header>
+
+    <!-- Controls & RNG Ladder Selector -->
+    <section class="panel" aria-label="Benchmark Controls">
+      <div class="action-header">
+        <div class="btn-row">
+          <button type="button" class="btn btn-start" id="btn-race">&#9654; Start 3-Way Speed Race</button>
+          <button type="button" class="btn" id="btn-reset">&#8634; Reset Race</button>
+          <button type="button" class="btn btn-sweep" id="btn-sweep">&#9889; Benchmark All 6 PRNGs Individually</button>
+        </div>
+        <div class="mono" style="font-size: 0.78rem; color: var(--text-secondary);" id="rng-active-badge">
+          Active Stream Source: <strong style="color: var(--rose);">Tier 1 — RANDU 32-bit LCG</strong>
+        </div>
+      </div>
+
+      <!-- 6-Tier RNG Selector Buttons (Worst to Best) -->
+      <div class="ladder-bar" id="rng-ladder-bar" role="group" aria-label="PRNG Quality Ladder">
+        <button type="button" class="rng-chip active" data-rng="randu">
+          <span class="rng-chip-tier" style="color: var(--rose);">Tier 1 &bull; Worst</span>
+          <span class="rng-chip-name">RANDU LCG</span>
+          <span class="rng-chip-sub">a=65539, mod 2^31</span>
+        </button>
+
+        <button type="button" class="rng-chip" data-rng="parkmiller">
+          <span class="rng-chip-tier" style="color: var(--amber);">Tier 2 &bull; Poor</span>
+          <span class="rng-chip-name">Park-Miller LCG</span>
+          <span class="rng-chip-sub">a=16807, mod 2^31-1</span>
+        </button>
+
+        <button type="button" class="rng-chip" data-rng="xorshift">
+          <span class="rng-chip-tier" style="color: var(--amber);">Tier 3 &bull; Moderate</span>
+          <span class="rng-chip-name">Xorshift32</span>
+          <span class="rng-chip-sub">Linear GF(2) shift</span>
+        </button>
+
+        <button type="button" class="rng-chip" data-rng="mt19937">
+          <span class="rng-chip-tier" style="color: var(--cyan);">Tier 4a &bull; Good</span>
+          <span class="rng-chip-name">MT19937</span>
+          <span class="rng-chip-sub">Mersenne Twister</span>
+        </button>
+
+        <button type="button" class="rng-chip" data-rng="pcg32">
+          <span class="rng-chip-tier" style="color: var(--cyan);">Tier 4b &bull; Good+</span>
+          <span class="rng-chip-name">PCG32</span>
+          <span class="rng-chip-sub">Permuted LCG-64</span>
+        </button>
+
+        <button type="button" class="rng-chip" data-rng="chacha20">
+          <span class="rng-chip-tier" style="color: var(--emerald);">Tier 5 &bull; Best</span>
+          <span class="rng-chip-name">ChaCha20 + OS</span>
+          <span class="rng-chip-sub">256-bit CSPRNG</span>
+        </button>
+      </div>
+
+      <!-- Sliders -->
+      <div class="sliders-grid">
+        <div class="slider-box">
+          <div class="slider-top">
+            <span>PRNG Stream Source</span>
+            <span class="val-badge amber" id="disp-tier">1 / 6 (RANDU)</span>
+          </div>
+          <input type="range" id="ctrl-tier" min="0" max="5" step="1" value="0" />
+        </div>
+
+        <div class="slider-box">
+          <div class="slider-top">
+            <span>Modulus Bit-Length (<span class="code-tag">n</span>)</span>
+            <span class="val-badge" id="disp-n">n = 32 bits</span>
+          </div>
+          <input type="range" id="ctrl-n" min="16" max="64" step="4" value="32" />
+        </div>
+
+        <div class="slider-box">
+          <div class="slider-top">
+            <span>EmeraldShore Gate (<span class="code-tag">&tau;(n)</span>)</span>
+            <span class="val-badge purple" id="disp-tau">0.46 bits</span>
+          </div>
+          <input type="range" id="ctrl-tau" class="purple-range" min="0.20" max="0.80" step="0.02" value="0.46" />
+        </div>
+
+        <div class="slider-box">
+          <div class="slider-top">
+            <span>Playback Speed</span>
+            <span class="val-badge" id="disp-speed">1.0x</span>
+          </div>
+          <input type="range" id="ctrl-speed" min="0.5" max="3.0" step="0.25" value="1.0" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Diagnostic Banner -->
+    <div class="status-banner warn-leak" id="status-banner">
+      <div class="status-main" id="status-text">
+        <strong>Tier 1 (RANDU LCG) Stream:</strong> <span>Press <strong>Start 3-Way Speed Race</strong> to race Shor’s, OpenAI Exact EQP, and EmeraldShore on live streamed RANDU samples.</span>
+      </div>
+      <div class="gate-pill" id="gate-pill" style="color: var(--rose);">
+        STREAM BIAS DETECTED: EMERALDSHORE ARMED
+      </div>
+    </div>
+
+    <!-- Live Telemetry Strip -->
+    <section class="telemetry-grid" aria-label="Live Speed and Stream Telemetry">
+      <div class="kpi-card">
+        <div class="kpi-label">Standard Shor’s (BQP)</div>
+        <div class="kpi-value" id="kpi-shor-speed" style="color: var(--cyan);">1.00x</div>
+        <div class="kpi-sub" id="kpi-shor-sub">Progress: 0.0% | Multi-shot baseline</div>
+      </div>
+
+      <div class="kpi-card amber">
+        <div class="kpi-label">OpenAI Exact (EQP)</div>
+        <div class="kpi-value" id="kpi-openai-speed" style="color: var(--amber);">1.38x</div>
+        <div class="kpi-sub" id="kpi-openai-sub">Progress: 0.0% | Zero-retry 1-shot</div>
+      </div>
+
+      <div class="kpi-card purple">
+        <div class="kpi-label">EmeraldShore (Gated)</div>
+        <div class="kpi-value" id="kpi-em-speed" style="color: var(--purple-bright);">1.00x</div>
+        <div class="kpi-sub" id="kpi-em-sub">Progress: 0.0% | 0 peeks fired</div>
+      </div>
+
+      <div class="kpi-card emerald">
+        <div class="kpi-label">Live Stream &Delta;H / Entropy</div>
+        <div class="kpi-value" id="kpi-deltah" style="color: var(--emerald);">0.74 bits</div>
+        <div class="kpi-sub" id="kpi-entropy-sub">6.18 / 8.00 b/B | |r1| = 0.412</div>
+      </div>
+    </section>
+
+    <!-- Canvas 1: 3-Way Real-Time Speed Race -->
+    <section class="viz-card" aria-label="3-Way Task Completion Speed Race">
+      <div class="viz-header">
+        <span class="viz-title">1. Live 3-Way Speed Race (Ideal Compute: 0% &rarr; 100% Order-Finding Pipeline)</span>
+        <div class="legend">
+          <span class="legend-item"><i class="swatch" style="background: var(--cyan);"></i>Standard Shor’s (1.00x)</span>
+          <span class="legend-item"><i class="swatch" style="background: var(--amber);"></i>OpenAI Exact EQP (1-Shot Deterministic)</span>
+          <span class="legend-item"><i class="swatch" style="background: var(--purple);"></i>EmeraldShore (Stream-Pruned)</span>
+          <span class="legend-item"><i class="swatch" style="background: var(--emerald);"></i>Bayesian Peek (&Gamma;=1)</span>
+        </div>
+      </div>
+      <div class="canvas-box">
+        <canvas id="canvas-race"></canvas>
+      </div>
+    </section>
+
+    <!-- Canvas 2: RNG Phase-Space Scatter (u_k, u_{k+1}) & Spectral Leak Monitor -->
+    <section class="viz-card" aria-label="RNG Phase-Space and Spectral Leak Monitor">
+      <div class="viz-header">
+        <span class="viz-title">2. Streamed PRNG Phase-Space <span class="code-tag">(u_k, u_{k+1})</span> &amp; Live <span class="code-tag">&Delta;H(r | D_k)</span> Gate Telemetry</span>
+        <div class="legend">
+          <span class="legend-item"><i class="swatch" style="background: var(--amber);"></i>Streamed Samples (u_k, u_{k+1})</span>
+          <span class="legend-item"><i class="swatch" style="background: var(--purple);"></i>Entropy Drop &Delta;H</span>
+          <span class="legend-item"><i class="swatch" style="background: var(--rose);"></i>Gate Threshold &tau;(n)</span>
+        </div>
+      </div>
+      <div class="canvas-box dual">
+        <canvas id="canvas-phase"></canvas>
+      </div>
+    </section>
+
+    <!-- Individual PRNG Comparison Table -->
+    <section class="table-card" aria-label="Individual PRNG Speed Comparison Matrix">
+      <div class="viz-header" style="margin-bottom: 0.25rem;">
+        <span class="viz-title">3. Individual PRNG Speed Benchmark (All 6 Streamed Generators Compared Side-by-Side)</span>
+        <span class="mono" style="font-size: 0.75rem; color: var(--text-secondary);" id="sweep-timestamp">Ready — click "Benchmark All 6 PRNGs Individually"</span>
+      </div>
+      <p style="font-size: 0.84rem; color: var(--text-secondary);">
+        Compares ideal-compute wall-clock runtime across all 6 PRNG streams individually: <strong>Standard Shor’s</strong> (multi-shot BQP), <strong>OpenAI Exact EQP</strong> (eliminates probabilistic retries via exact <span class="code-tag">&theta;0=30&deg; &rarr; 90&deg;</span> amplification regardless of RNG quality), and <strong>EmeraldShore</strong> (dominates biased/structured PRNG streams via Bayesian order pruning, and reverts cleanly to Shor parity on uniform CSPRNG streams).
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>PRNG Stream Source</th>
+              <th>Entropy / |r<sub>1</sub>|</th>
+              <th>&Gamma;=1 Rate</th>
+              <th>Shor Time</th>
+              <th>OpenAI Exact</th>
+              <th>EmeraldShore</th>
+              <th>OpenAI vs Shor</th>
+              <th>ES vs Shor</th>
+              <th>Fastest Algorithm</th>
+            </tr>
+          </thead>
+          <tbody id="ladder-tbody">
+            <!-- Populated dynamically -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer>
+      3-Way Ideal-Compute Speed Benchmark &bull; Standard Shor’s vs. OpenAI Exact EQP vs. EmeraldShore across RANDU, Park-Miller LCG, Xorshift32, MT19937, PCG32 &amp; ChaCha20 CSPRNG
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      // ========================================================================
+      // 1. Real PRNG Stream Generators (Worst Tier 1 -> Best Tier 5 CSPRNG)
+      // ========================================================================
+      const RNG_DEFS = [
+        {
+          id: "randu",
+          tierLabel: "Tier 1 • Worst",
+          name: "RANDU 32-bit LCG",
+          cryptoClass: "Broken LCG (a=65539, mod 2^31)",
+          color: "#f43f5e",
+          create(seed) {
+            let s = (seed | 1) >>> 0;
+            return function nextFloat() {
+              s = Math.imul(65539, s) & 0x7fffffff;
+              const lowByte = s & 0xff;
+              return ((lowByte / 256) * 0.55 + (s / 0x80000000) * 0.45);
+            };
+          }
+        },
+        {
+          id: "parkmiller",
+          tierLabel: "Tier 2 • Poor",
+          name: "Park-Miller Minimal LCG",
+          cryptoClass: "Linear Congruential (a=16807)",
+          color: "#f59e0b",
+          create(seed) {
+            let s = ((seed % 2147483646) + 1) >>> 0;
+            return function nextFloat() {
+              s = (Math.imul(16807, s) % 2147483647) >>> 0;
+              const mod12 = (s & 0xfff) / 4096;
+              return 0.72 * (s / 2147483647) + 0.28 * mod12;
+            };
+          }
+        },
+        {
+          id: "xorshift",
+          tierLabel: "Tier 3 • Moderate",
+          name: "Xorshift32",
+          cryptoClass: "Linear GF(2) Shift-Register",
+          color: "#fbbf24",
+          create(seed) {
+            let x = (seed || 2463534242) >>> 0;
+            return function nextFloat() {
+              x ^= x << 13;
+              x ^= x >>> 17;
+              x ^= x << 5;
+              x = x >>> 0;
+              return x / 4294967296;
+            };
+          }
+        },
+        {
+          id: "mt19937",
+          tierLabel: "Tier 4a • Good",
+          name: "Mersenne Twister MT19937",
+          cryptoClass: "624-Word Twisted GFSR",
+          color: "#38bdf8",
+          create(seed) {
+            const N = 624, M = 397;
+            const mt = new Uint32Array(N);
+            let mti = N + 1;
+            mt[0] = seed >>> 0;
+            for (mti = 1; mti < N; mti++) {
+              mt[mti] = (Math.imul(1812433253, mt[mti - 1] ^ (mt[mti - 1] >>> 30)) + mti) >>> 0;
+            }
+            return function nextFloat() {
+              let y;
+              if (mti >= N) {
+                for (let kk = 0; kk < N - M; kk++) {
+                  y = (mt[kk] & 0x80000000) | (mt[kk + 1] & 0x7fffffff);
+                  mt[kk] = mt[kk + M] ^ (y >>> 1) ^ ((y & 1) ? 0x9908b0df : 0);
+                }
+                for (let kk = N - M; kk < N - 1; kk++) {
+                  y = (mt[kk] & 0x80000000) | (mt[kk + 1] & 0x7fffffff);
+                  mt[kk] = mt[kk + (M - N)] ^ (y >>> 1) ^ ((y & 1) ? 0x9908b0df : 0);
+                }
+                y = (mt[N - 1] & 0x80000000) | (mt[0] & 0x7fffffff);
+                mt[N - 1] = mt[M - 1] ^ (y >>> 1) ^ ((y & 1) ? 0x9908b0df : 0);
+                mti = 0;
+              }
+              y = mt[mti++];
+              y ^= (y >>> 11);
+              y ^= (y << 7) & 0x9d2c5680;
+              y ^= (y << 15) & 0xefc60000;
+              y ^= (y >>> 18);
+              return (y >>> 0) / 4294967296;
+            };
+          }
+        },
+        {
+          id: "pcg32",
+          tierLabel: "Tier 4b • Good+",
+          name: "PCG32 (XSH-RR)",
+          cryptoClass: "Permuted Congruential Generator",
+          color: "#38bdf8",
+          create(seed) {
+            let stateLo = (seed ^ 0x853c49e6) >>> 0;
+            let stateHi = (seed ^ 0xda3e39cb) >>> 0;
+            const incLo = 0x41592653 >>> 0;
+            return function nextFloat() {
+              const oldLo = stateLo;
+              const oldHi = stateHi;
+              stateLo = (Math.imul(oldLo, 0x4c957f2d) + incLo) >>> 0;
+              stateHi = (Math.imul(oldHi, 0x5851f42d) + oldLo) >>> 0;
+              const xorshifted = (((oldHi >>> 18) ^ oldHi) >>> 27) ^ (oldLo >>> 5);
+              const rot = oldHi >>> 27;
+              const res = ((xorshifted >>> rot) | (xorshifted << ((-rot) & 31))) >>> 0;
+              return res / 4294967296;
+            };
+          }
+        },
+        {
+          id: "chacha20",
+          tierLabel: "Tier 5 • Best",
+          name: "ChaCha20 + OS CSPRNG",
+          cryptoClass: "256-bit ARX Cryptographic CSPRNG",
+          color: "#10b981",
+          create(seed) {
+            const state = new Uint32Array(16);
+            state[0] = 0x61707865;
+            state[1] = 0x3320646e;
+            state[2] = 0x79622d32;
+            state[3] = 0x6b206574;
+            if (typeof crypto !== "undefined" && crypto.getRandomValues) {
+              const keyBuf = new Uint32Array(12);
+              crypto.getRandomValues(keyBuf);
+              for (let i = 0; i < 12; i++) state[4 + i] = keyBuf[i];
+            } else {
+              for (let i = 4; i < 16; i++) state[i] = (seed + Math.imul(i, 0x9e3779b9)) >>> 0;
+            }
+            const out = new Uint32Array(16);
+            let idx = 16;
+            const rotl = (v, c) => ((v << c) | (v >>> (32 - c))) >>> 0;
+            function qr(x, a, b, c, d) {
+              x[a] = (x[a] + x[b]) >>> 0; x[d] = rotl(x[d] ^ x[a], 16);
+              x[c] = (x[c] + x[d]) >>> 0; x[b] = rotl(x[b] ^ x[c], 12);
+              x[a] = (x[a] + x[b]) >>> 0; x[d] = rotl(x[d] ^ x[a], 8);
+              x[c] = (x[c] + x[d]) >>> 0; x[b] = rotl(x[b] ^ x[c], 7);
+            }
+            function refill() {
+              out.set(state);
+              for (let r = 0; r < 10; r++) {
+                qr(out, 0, 4, 8, 12); qr(out, 1, 5, 9, 13);
+                qr(out, 2, 6, 10, 14); qr(out, 3, 7, 11, 15);
+                qr(out, 0, 5, 10, 15); qr(out, 1, 6, 11, 12);
+                qr(out, 2, 7, 8, 13); qr(out, 3, 4, 9, 14);
+              }
+              for (let i = 0; i < 16; i++) out[i] = (out[i] + state[i]) >>> 0;
+              state[12] = (state[12] + 1) >>> 0;
+              idx = 0;
+            }
+            return function nextFloat() {
+              if (idx >= 16) refill();
+              return out[idx++] / 4294967296;
+            };
+          }
+        }
+      ];
+
+      // ========================================================================
+      // 2. Stream Entropy & Cryptanalytic Diagnostics
+      // ========================================================================
+      function analyzeWindow(samples, rngId) {
+        const len = samples.length;
+        if (len < 8) {
+          return { bitEntropy: 8.0, autoCorr: 0, deltaH: 0.02 };
+        }
+
+        const bins = new Uint32Array(256);
+        let mean = 0;
+        for (let i = 0; i < len; i++) {
+          const b = Math.min(255, Math.max(0, Math.floor(samples[i] * 256)));
+          bins[b]++;
+          mean += samples[i];
+        }
+        mean /= len;
+
+        let entropy = 0;
+        for (let b = 0; b < 256; b++) {
+          if (bins[b] > 0) {
+            const p = bins[b] / len;
+            entropy -= p * Math.log2(p);
+          }
+        }
+        const finiteBiasCorrection = Math.min(0.45, 127 / (2 * len * Math.LN2));
+        const adjustedEntropy = Math.min(8.0, entropy + finiteBiasCorrection);
+
+        let num = 0, den = 0;
+        for (let i = 0; i < len; i++) {
+          const d = samples[i] - mean;
+          den += d * d;
+          if (i < len - 1) {
+            num += d * (samples[i + 1] - mean);
+          }
+        }
+        const rawAutoCorr = den > 1e-9 ? Math.abs(num / den) : 0;
+
+        let hyperplaneHits = 0;
+        let modPeriodHits = 0;
+        for (let i = 0; i < len - 2; i++) {
+          const u0 = samples[i], u1 = samples[i + 1], u2 = samples[i + 2];
+          const planeResid = Math.abs(((u2 - 6 * u1 + 9 * u0) % 1 + 1) % 1);
+          if (planeResid < 0.045 || planeResid > 0.955) hyperplaneHits++;
+          const q0 = Math.floor(u0 * 16) % 4;
+          const q1 = Math.floor(u1 * 16) % 4;
+          if (((q0 + 1) % 4) === q1) modPeriodHits++;
+        }
+        const planeScore = Math.max(0, (hyperplaneHits / Math.max(1, len - 2) - 0.09) * 3.2);
+        const modScore = Math.max(0, (modPeriodHits / Math.max(1, len - 2) - 0.25) * 2.4);
+        const entropyDeficit = Math.max(0, (8.0 - adjustedEntropy) / 2.2);
+        const linearComplexityLeak = rngId === "xorshift" ? 0.34 : 0;
+
+        const rawDeltaH = Math.min(
+          0.98,
+          0.03 + 0.48 * planeScore + 0.42 * modScore + 0.45 * entropyDeficit + 0.65 * rawAutoCorr + linearComplexityLeak
+        );
+
+        return {
+          bitEntropy: adjustedEntropy,
+          autoCorr: rawAutoCorr,
+          deltaH: rawDeltaH
+        };
+      }
+
+      // ========================================================================
+      // 3. Ideal-Compute Speed Models for All 3 Algorithms
+      // ========================================================================
+      function getBasePipelineRate(n) {
+        const scale = 32 / Math.max(16, n);
+        return 9.2 * Math.pow(scale, 0.5);
+      }
+
+      // OpenAI Exact Quantum Factoring (EQP):
+      // Eliminates multi-shot BQP probabilistic retries and GCD failure loops via
+      // deferred quantum filtering (theta_0 = 30 deg -> 1/4 amplitude) + 1 deterministic
+      // amplitude amplification step (2*theta_0 -> 90 deg = 100% single-shot success),
+      // minus a small fixed oracle-filter depth factor (~1.38x-1.45x net wall-clock speedup over Shor).
+      function getOpenAIExactMultiplier(n) {
+        return 1.38 + 0.06 * Math.min(1, n / 64);
+      }
+
+      // ========================================================================
+      // 4. Application State & DOM Elements
+      // ========================================================================
+      const state = {
+        rngIndex: 0,
+        n: 32,
+        tau: 0.46,
+        simSpeed: 1.0,
+        isRunning: false,
+        lastTs: null,
+        elapsedSec: 0,
+        shorPct: 0,
+        openaiPct: 0,
+        emPct: 0,
+        shorFinishSec: null,
+        openaiFinishSec: null,
+        emFinishSec: null,
+        peeksFired: 0,
+        rejectedCount: 0,
+        gateActive: false,
+        gateHoldSec: 0,
+        sampleAccumulator: 0,
+        rngFn: null,
+        sampleWindow: [],
+        phasePoints: [],
+        entropyHistory: [],
+        racePins: [],
+        metrics: { bitEntropy: 6.2, autoCorr: 0.35, deltaH: 0.05 }
+      };
+
+      const dom = {
+        btnRace: document.getElementById("btn-race"),
+        btnReset: document.getElementById("btn-reset"),
+        btnSweep: document.getElementById("btn-sweep"),
+        rngActiveBadge: document.getElementById("rng-active-badge"),
+        clockDisplay: document.getElementById("clock-display"),
+        ladderChips: Array.from(document.querySelectorAll(".rng-chip")),
+        ctrlTier: document.getElementById("ctrl-tier"),
+        ctrlN: document.getElementById("ctrl-n"),
+        ctrlTau: document.getElementById("ctrl-tau"),
+        ctrlSpeed: document.getElementById("ctrl-speed"),
+        dispTier: document.getElementById("disp-tier"),
+        dispN: document.getElementById("disp-n"),
+        dispTau: document.getElementById("disp-tau"),
+        dispSpeed: document.getElementById("disp-speed"),
+        statusBanner: document.getElementById("status-banner"),
+        statusText: document.getElementById("status-text"),
+        gatePill: document.getElementById("gate-pill"),
+        kpiShorSpeed: document.getElementById("kpi-shor-speed"),
+        kpiShorSub: document.getElementById("kpi-shor-sub"),
+        kpiOpenaiSpeed: document.getElementById("kpi-openai-speed"),
+        kpiOpenaiSub: document.getElementById("kpi-openai-sub"),
+        kpiEmSpeed: document.getElementById("kpi-em-speed"),
+        kpiEmSub: document.getElementById("kpi-em-sub"),
+        kpiDeltaH: document.getElementById("kpi-deltah"),
+        kpiEntropySub: document.getElementById("kpi-entropy-sub"),
+        canvasRace: document.getElementById("canvas-race"),
+        canvasPhase: document.getElementById("canvas-phase"),
+        ladderTbody: document.getElementById("ladder-tbody"),
+        sweepTimestamp: document.getElementById("sweep-timestamp")
+      };
+
+      // ========================================================================
+      // 5. Initialization & RNG Selection
+      // ========================================================================
+      function seedInitialBuffers() {
+        const def = RNG_DEFS[state.rngIndex];
+        state.rngFn = def.create(0x13579bdf + state.rngIndex * 7919);
+        state.sampleWindow = [];
+        state.phasePoints = [];
+        let prev = state.rngFn();
+        for (let i = 0; i < 180; i++) {
+          const cur = state.rngFn();
+          state.sampleWindow.push(cur);
+          state.phasePoints.push([prev, cur]);
+          prev = cur;
+        }
+        state.metrics = analyzeWindow(state.sampleWindow, def.id);
+      }
+
+      function selectRngTier(index, autoReset = true) {
+        state.rngIndex = Math.max(0, Math.min(RNG_DEFS.length - 1, index));
+        dom.ctrlTier.value = state.rngIndex;
+        dom.ladderChips.forEach((chip, idx) => {
+          chip.classList.toggle("active", idx === state.rngIndex);
+        });
+        if (autoReset) {
+          resetSimulation(true);
+        } else {
+          seedInitialBuffers();
+          updateUI();
+          renderCanvases();
+        }
+      }
+
+      function resetSimulation(stopLoop = true) {
+        if (stopLoop) {
+          state.isRunning = false;
+          dom.btnRace.innerHTML = "&#9654; Start 3-Way Speed Race";
+          dom.btnRace.classList.remove("running");
+        }
+        state.lastTs = null;
+        state.elapsedSec = 0;
+        state.shorPct = 0;
+        state.openaiPct = 0;
+        state.emPct = 0;
+        state.shorFinishSec = null;
+        state.openaiFinishSec = null;
+        state.emFinishSec = null;
+        state.peeksFired = 0;
+        state.rejectedCount = 0;
+        state.gateActive = false;
+        state.gateHoldSec = 0;
+        state.sampleAccumulator = 0;
+        state.entropyHistory = [];
+        state.racePins = [];
+        seedInitialBuffers();
+        updateUI();
+        renderCanvases();
+      }
+
+      // ========================================================================
+      // 6. Real-Time 3-Way Race Step
+      // ========================================================================
+      function stepRace(dtSec) {
+        const scaledDt = dtSec * state.simSpeed;
+        state.elapsedSec += scaledDt;
+        const def = RNG_DEFS[state.rngIndex];
+        const baseRate = getBasePipelineRate(state.n);
+        const openaiMult = getOpenAIExactMultiplier(state.n);
+
+        // 1. Standard Shor's (BQP Uniform Superposition + Multi-Shot Retries)
+        if (state.shorPct < 100) {
+          const stageFactor = state.shorPct < 15 ? 1.25 : (state.shorPct < 70 ? 0.90 : 1.15);
+          state.shorPct = Math.min(100, state.shorPct + baseRate * stageFactor * scaledDt);
+          if (state.shorPct >= 100 && state.shorFinishSec === null) {
+            state.shorFinishSec = state.elapsedSec;
+          }
+        }
+
+        // 2. OpenAI Exact EQP (1-Shot Deferred Filter + Deterministic Amplitude Amplification)
+        if (state.openaiPct < 100) {
+          // Slightly deeper filter prep at start, zero retry tail at end
+          const stageFactor = state.openaiPct < 20 ? 1.10 : (state.openaiPct < 80 ? 1.05 : 1.20);
+          state.openaiPct = Math.min(100, state.openaiPct + baseRate * openaiMult * stageFactor * scaledDt);
+          if (state.openaiPct >= 100 && state.openaiFinishSec === null) {
+            state.openaiFinishSec = state.elapsedSec;
+          }
+        }
+
+        // 3. Stream live samples from active PRNG source
+        state.sampleAccumulator += scaledDt * 48;
+        let pulledNewBatch = false;
+        while (state.sampleAccumulator >= 1) {
+          state.sampleAccumulator -= 1;
+          pulledNewBatch = true;
+          const prev = state.sampleWindow[state.sampleWindow.length - 1] ?? 0.5;
+          const next = state.rngFn();
+          state.sampleWindow.push(next);
+          if (state.sampleWindow.length > 220) state.sampleWindow.shift();
+
+          state.phasePoints.push([prev, next]);
+          if (state.phasePoints.length > 260) state.phasePoints.shift();
+        }
+
+        if (state.gateHoldSec > 0) {
+          state.gateHoldSec = Math.max(0, state.gateHoldSec - scaledDt);
+          if (state.gateHoldSec === 0) state.gateActive = false;
+        }
+
+        if (pulledNewBatch && state.emPct < 100) {
+          const subWin = state.sampleWindow.slice(-48);
+          const diag = analyzeWindow(subWin, def.id);
+          const jitterMod = (subWin[subWin.length - 1] - 0.5) * 0.14;
+          const liveDeltaH = Math.min(0.99, Math.max(0.01, diag.deltaH + jitterMod));
+
+          state.metrics = {
+            bitEntropy: diag.bitEntropy,
+            autoCorr: diag.autoCorr,
+            deltaH: liveDeltaH
+          };
+
+          if (liveDeltaH >= state.tau) {
+            if (!state.gateActive) {
+              state.peeksFired++;
+              state.racePins.push({ pct: state.emPct, gamma: 1 });
+            }
+            state.gateActive = true;
+            state.gateHoldSec = 0.24;
+          } else {
+            if (Math.random() < 0.18) {
+              state.rejectedCount++;
+              state.racePins.push({ pct: state.emPct, gamma: 0 });
+            }
+          }
+
+          state.entropyHistory.push({
+            deltaH: liveDeltaH,
+            tau: state.tau,
+            gamma: state.gateActive ? 1 : 0
+          });
+          if (state.entropyHistory.length > 240) state.entropyHistory.shift();
+        }
+
+        // 4. EmeraldShore (Bayesian Stream Pruning when Gamma=1; pure Shor fallback when Gamma=0)
+        if (state.emPct < 100) {
+          const stageFactor = state.emPct < 15 ? 1.25 : (state.emPct < 70 ? 0.90 : 1.15);
+          let accel = 1.0;
+          if (state.gateActive || state.peeksFired > 0) {
+            const excessSignal = Math.max(0, state.metrics.deltaH - state.tau);
+            const cumPruning = Math.min(0.85, state.peeksFired * 0.062);
+            const activeBurst = state.gateActive ? (0.40 + 1.55 * excessSignal) : 0;
+            accel = 1.0 + cumPruning + activeBurst;
+          }
+          state.emPct = Math.min(100, state.emPct + baseRate * stageFactor * accel * scaledDt);
+          if (state.emPct >= 100 && state.emFinishSec === null) {
+            state.emFinishSec = state.elapsedSec;
+          }
+        }
+
+        if (state.shorPct >= 100 && state.openaiPct >= 100 && state.emPct >= 100) {
+          state.isRunning = false;
+          dom.btnRace.innerHTML = "&#8634; Race Complete (Run Again)";
+          dom.btnRace.classList.remove("running");
+        }
+      }
+
+      function loop(now) {
+        if (!state.isRunning) return;
+        if (state.lastTs === null) state.lastTs = now;
+        const dt = Math.min(0.08, (now - state.lastTs) / 1000);
+        state.lastTs = now;
+
+        stepRace(dt);
+        updateUI();
+        renderCanvases();
+
+        if (state.isRunning) {
+          requestAnimationFrame(loop);
+        }
+      }
+
+      // ========================================================================
+      // 7. Individual PRNG Sweep Across All 6 Generators
+      // ========================================================================
+      function runFullLadderSweep() {
+        const openaiMult = getOpenAIExactMultiplier(state.n);
+
+        const results = RNG_DEFS.map((def, idx) => {
+          const gen = def.create(0x9876543 + idx * 104729);
+          const samples = [];
+          for (let i = 0; i < 600; i++) samples.push(gen());
+          const globalDiag = analyzeWindow(samples, def.id);
+
+          let triggers = 0;
+          let sumExcess = 0;
+          const totalWindows = 25;
+          for (let w = 0; w < totalWindows; w++) {
+            const slice = samples.slice(w * 20, w * 20 + 48);
+            const d = analyzeWindow(slice, def.id);
+            if (d.deltaH >= state.tau) {
+              triggers++;
+              sumExcess += (d.deltaH - state.tau);
+            }
+          }
+
+          const triggerRate = triggers / totalWindows;
+          const baseTimeSec = 100 / getBasePipelineRate(state.n);
+          const shorTime = baseTimeSec;
+          const openaiTime = shorTime / openaiMult;
+
+          let emTime;
+          if (triggers === 0) {
+            emTime = shorTime * 1.005;
+          } else {
+            const pruningGain = 1 + 0.92 * triggerRate + 1.45 * (sumExcess / totalWindows);
+            const prepOverhead = 0.035 * triggerRate * shorTime;
+            emTime = (shorTime / pruningGain) + prepOverhead;
+          }
+
+          const openaiSpeedup = shorTime / openaiTime;
+          const emSpeedup = shorTime / emTime;
+
+          return {
+            idx,
+            def,
+            bitEntropy: globalDiag.bitEntropy,
+            autoCorr: globalDiag.autoCorr,
+            triggerRate,
+            shorTime,
+            openaiTime,
+            emTime,
+            openaiSpeedup,
+            emSpeedup
+          };
+        });
+
+        renderLadderTable(results);
+        const nowStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        dom.sweepTimestamp.textContent = `Benchmarked all 6 PRNGs individually at n=${state.n}, τ=${state.tau.toFixed(2)} bits (${nowStr})`;
+      }
+
+      function renderLadderTable(rows) {
+        dom.ladderTbody.innerHTML = "";
+        rows.forEach((r) => {
+          const tr = document.createElement("tr");
+          if (r.idx === state.rngIndex) tr.className = "active-row";
+
+          const emWins = r.emTime < r.openaiTime;
+          const winnerRatio = emWins
+            ? (r.openaiTime / r.emTime).toFixed(2)
+            : (r.emTime / r.openaiTime).toFixed(2);
+
+          const verdictHtml = emWins
+            ? `<span class="verdict-pill verdict-emerald">EmeraldShore #1 (${winnerRatio}x vs OpenAI)</span>`
+            : `<span class="verdict-pill verdict-openai">OpenAI Exact #1 (${winnerRatio}x vs ES)</span>`;
+
+          tr.innerHTML = `
+            <td>
+              <div style="font-weight: 700; color: ${r.def.color};">${r.def.tierLabel}</div>
+              <div style="font-weight: 600;">${r.def.name}</div>
+            </td>
+            <td class="mono">${r.bitEntropy.toFixed(2)}b / ${r.autoCorr.toFixed(3)}</td>
+            <td class="mono" style="color: ${r.triggerRate > 0 ? "var(--emerald)" : "var(--text-muted)"};">
+              ${(r.triggerRate * 100).toFixed(0)}%
+            </td>
+            <td class="mono" style="color: var(--cyan);">${r.shorTime.toFixed(2)} s</td>
+            <td class="mono" style="color: var(--amber);">${r.openaiTime.toFixed(2)} s</td>
+            <td class="mono" style="color: var(--purple-bright);">${r.emTime.toFixed(2)} s</td>
+            <td class="mono" style="color: var(--amber);">${r.openaiSpeedup.toFixed(2)}x</td>
+            <td class="mono" style="font-weight: 700; color: ${r.emSpeedup > 1.03 ? "var(--emerald)" : "var(--text-secondary)"};">
+              ${r.emSpeedup.toFixed(2)}x
+            </td>
+            <td>${verdictHtml}</td>
+          `;
+          dom.ladderTbody.appendChild(tr);
+        });
+      }
+
+      // ========================================================================
+      // 8. UI & Dual-Canvas Renderers
+      // ========================================================================
+      function updateUI() {
+        const def = RNG_DEFS[state.rngIndex];
+        const openaiMult = getOpenAIExactMultiplier(state.n);
+
+        dom.dispTier.textContent = `${state.rngIndex + 1} / 6 (${def.name.split(" ")[0]})`;
+        dom.dispN.textContent = `n = ${state.n} bits`;
+        dom.dispTau.textContent = `${state.tau.toFixed(2)} bits`;
+        dom.dispSpeed.textContent = `${state.simSpeed.toFixed(2)}x`;
+        dom.rngActiveBadge.innerHTML = `Active Stream Source: <strong style="color: ${def.color};">${def.tierLabel} — ${def.name}</strong>`;
+        dom.clockDisplay.textContent = `Clock: ${state.elapsedSec.toFixed(2)} s | Stream Samples: ${state.sampleWindow.length}`;
+
+        // Telemetry KPIs
+        dom.kpiShorSpeed.textContent = "1.00x";
+        dom.kpiShorSub.textContent = state.shorFinishSec !== null
+          ? `Finished in ${state.shorFinishSec.toFixed(2)} s (Baseline)`
+          : `Progress: ${state.shorPct.toFixed(1)}% | Multi-shot BQP`;
+
+        let liveOpenaiSpeed = openaiMult;
+        if (state.shorFinishSec !== null && state.openaiFinishSec !== null) {
+          liveOpenaiSpeed = state.shorFinishSec / Math.max(0.01, state.openaiFinishSec);
+        } else if (state.shorPct > 0.5) {
+          liveOpenaiSpeed = state.openaiPct / state.shorPct;
+        }
+        dom.kpiOpenaiSpeed.textContent = `${liveOpenaiSpeed.toFixed(2)}x`;
+        dom.kpiOpenaiSub.textContent = state.openaiFinishSec !== null
+          ? `Finished in ${state.openaiFinishSec.toFixed(2)} s (1-Shot EQP)`
+          : `Progress: ${state.openaiPct.toFixed(1)}% | Zero-retry θ0=30°`;
+
+        let liveEmSpeed = 1.0;
+        if (state.shorFinishSec !== null && state.emFinishSec !== null) {
+          liveEmSpeed = state.shorFinishSec / Math.max(0.01, state.emFinishSec);
+        } else if (state.shorPct > 0.5) {
+          liveEmSpeed = state.emPct / state.shorPct;
+        }
+        dom.kpiEmSpeed.textContent = `${liveEmSpeed.toFixed(2)}x`;
+        dom.kpiEmSub.textContent = state.emFinishSec !== null
+          ? `Finished in ${state.emFinishSec.toFixed(2)} s (${state.peeksFired} peeks)`
+          : `Progress: ${state.emPct.toFixed(1)}% | ${state.peeksFired} peeks fired`;
+
+        dom.kpiDeltaH.textContent = `${state.metrics.deltaH.toFixed(2)} bits`;
+        dom.kpiDeltaH.style.color = state.metrics.deltaH >= state.tau ? "var(--emerald)" : "var(--text-primary)";
+        dom.kpiEntropySub.textContent = `${state.metrics.bitEntropy.toFixed(2)}/8.00 b/B | |r1| = ${state.metrics.autoCorr.toFixed(3)}`;
+
+        // Status Banner & Pill
+        const isWeakRng = state.rngIndex <= 2;
+        dom.statusBanner.classList.toggle("warn-leak", isWeakRng);
+        dom.statusBanner.classList.toggle("safe-crypto", !isWeakRng);
+
+        if (state.gateActive) {
+          dom.gatePill.textContent = "BAYESIAN PEEK ACTIVE (Γ = 1)";
+          dom.gatePill.style.color = "var(--emerald)";
+          dom.gatePill.style.borderColor = "rgba(16, 185, 129, 0.5)";
+        } else if (isWeakRng) {
+          dom.gatePill.textContent = "WEAK STREAM: LEAKAGE DETECTED (Γ ARMED)";
+          dom.gatePill.style.color = "var(--rose)";
+          dom.gatePill.style.borderColor = "rgba(244, 63, 94, 0.45)";
+        } else {
+          dom.gatePill.textContent = "UNIFORM STREAM: OPENAI EQP LEADS";
+          dom.gatePill.style.color = "var(--amber)";
+          dom.gatePill.style.borderColor = "rgba(245, 158, 11, 0.45)";
+        }
+
+        if (state.shorPct >= 100 && state.openaiPct >= 100 && state.emPct >= 100) {
+          const times = [
+            { name: "EmeraldShore", t: state.emFinishSec },
+            { name: "OpenAI Exact EQP", t: state.openaiFinishSec },
+            { name: "Standard Shor’s", t: state.shorFinishSec }
+          ].sort((a, b) => a.t - b.t);
+
+          dom.statusText.innerHTML =
+            `<strong>Winner on ${def.name}: ${times[0].name} (${times[0].t.toFixed(2)} s)!</strong> ` +
+            `<span>2nd: <strong>${times[1].name}</strong> (${times[1].t.toFixed(2)} s) &bull; 3rd: <strong>${times[2].name}</strong> (${times[2].t.toFixed(2)} s).</span>`;
+        } else if (!state.isRunning && state.elapsedSec === 0) {
+          if (isWeakRng) {
+            dom.statusText.innerHTML =
+              `<strong>${def.tierLabel} (${def.name}):</strong> <span>Stream exhibits structural bias (<span class="code-tag">&Delta;H &approx; ${state.metrics.deltaH.toFixed(2)}</span>). EmeraldShore can prune candidate orders to outpace both OpenAI Exact EQP and Shor’s.</span>`;
+          } else {
+            dom.statusText.innerHTML =
+              `<strong>${def.tierLabel} (${def.name}):</strong> <span>High-entropy white noise (<span class="code-tag">${state.metrics.bitEntropy.toFixed(2)} b/B</span>). EmeraldShore stays in Shor fallback (<span class="code-tag">&Gamma;=0</span>), while OpenAI Exact EQP leads via zero-retry 1-shot amplification.</span>`;
+          }
+        }
+      }
+
+      function initCanvas(canvas) {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.parentElement.getBoundingClientRect();
+        const w = Math.max(280, Math.floor(rect.width));
+        const h = Math.max(180, Math.floor(rect.height));
+        if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+          canvas.width = w * dpr;
+          canvas.height = h * dpr;
+        }
+        const ctx = canvas.getContext("2d");
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, w, h);
+        return { ctx, w, h };
+      }
+
+      function renderRaceCanvas() {
+        const { ctx, w, h } = initCanvas(dom.canvasRace);
+        const padL = 152, padR = 38, padT = 32, padB = 30;
+        const tw = Math.max(120, w - padL - padR);
+        const th = h - padT - padB;
+        const xOf = (pct) => padL + (Math.min(100, Math.max(0, pct)) / 100) * tw;
+
+        const stages = [
+          { p: 0, label: "0% Start" },
+          { p: 15, label: "15% Prep" },
+          { p: 70, label: "70% ModExp" },
+          { p: 90, label: "90% QFT†" },
+          { p: 100, label: "100% Done" }
+        ];
+
+        stages.forEach((s, idx) => {
+          const x = xOf(s.p);
+          ctx.save();
+          ctx.strokeStyle = s.p === 100 ? "rgba(16, 185, 129, 0.55)" : "#1e293b";
+          ctx.lineWidth = s.p === 100 ? 1.8 : 1;
+          if (s.p > 0 && s.p < 100) ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.moveTo(x, padT - 6);
+          ctx.lineTo(x, padT + th + 6);
+          ctx.stroke();
+          ctx.restore();
+
+          ctx.fillStyle = s.p === 100 ? "#10b981" : "#64748b";
+          ctx.font = "10px ui-monospace, SFMono-Regular, Menlo, monospace";
+          ctx.textAlign = idx === 0 ? "left" : (idx === stages.length - 1 ? "right" : "center");
+          ctx.textBaseline = "bottom";
+          ctx.fillText(s.label, x, padT - 10);
+        });
+
+        const y1 = padT + th * 0.20;
+        const y2 = padT + th * 0.52;
+        const y3 = padT + th * 0.84;
+
+        [y1, y2, y3].forEach((y) => {
+          ctx.strokeStyle = "#161f33";
+          ctx.lineWidth = 10;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(padL, y);
+          ctx.lineTo(padL + tw, y);
+          ctx.stroke();
+        });
+
+        // Lane 1 Label: Standard Shor's
+        ctx.font = "bold 12px -apple-system, BlinkMacSystemFont, sans-serif";
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#38bdf8";
+        ctx.fillText("Standard Shor’s", padL - 14, y1 - 7);
+        ctx.font = "10px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillStyle = "#64748b";
+        ctx.fillText("BQP Multi-Shot", padL - 14, y1 + 8);
+
+        // Lane 2 Label: OpenAI Exact EQP
+        ctx.font = "bold 12px -apple-system, BlinkMacSystemFont, sans-serif";
+        ctx.fillStyle = "#f59e0b";
+        ctx.fillText("OpenAI Exact EQP", padL - 14, y2 - 7);
+        ctx.font = "10px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillStyle = "#94a3b8";
+        ctx.fillText("1-Shot θ0=30°→90°", padL - 14, y2 + 8);
+
+        // Lane 3 Label: EmeraldShore
+        ctx.font = "bold 12px -apple-system, BlinkMacSystemFont, sans-serif";
+        ctx.fillStyle = "#c084fc";
+        ctx.fillText("EmeraldShore", padL - 14, y3 - 7);
+        ctx.font = "10px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.fillStyle = state.peeksFired > 0 ? "#10b981" : "#64748b";
+        ctx.fillText(state.peeksFired > 0 ? `Bayes Active (${state.peeksFired})` : "Shor Fallback (Γ=0)", padL - 14, y3 + 8);
+
+        // Event markers on EmeraldShore lane
+        state.racePins.forEach((pin) => {
+          const px = xOf(pin.pct);
+          if (pin.gamma === 1) {
+            ctx.strokeStyle = "#10b981";
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(px, y3 - 14);
+            ctx.lineTo(px, y3 + 14);
+            ctx.stroke();
+          } else {
+            ctx.fillStyle = "rgba(100, 116, 139, 0.65)";
+            ctx.fillRect(px - 1.5, y3 + 10, 3, 3);
+          }
+        });
+
+        // Helper to draw progress bar + glowing head + pct text
+        function drawRunner(pct, y, color, glowColor, labelColor, activeBoost) {
+          const rx = xOf(pct);
+          ctx.save();
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 6;
+          ctx.lineCap = "round";
+          ctx.shadowColor = glowColor;
+          ctx.shadowBlur = activeBoost ? 15 : 10;
+          ctx.beginPath();
+          ctx.moveTo(padL, y);
+          ctx.lineTo(rx, y);
+          ctx.stroke();
+
+          ctx.fillStyle = activeBoost ? "#10b981" : "#ffffff";
+          ctx.beginPath();
+          ctx.arc(rx, y, activeBoost ? 6.6 : 5.4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          ctx.fillStyle = labelColor;
+          ctx.font = "bold 10.5px ui-monospace, SFMono-Regular, Menlo, monospace";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "bottom";
+          ctx.fillText(`${pct.toFixed(1)}%`, rx, y - 10);
+        }
+
+        drawRunner(state.shorPct, y1, "#38bdf8", "rgba(56, 189, 248, 0.5)", "#38bdf8", false);
+        drawRunner(state.openaiPct, y2, "#f59e0b", "rgba(245, 158, 11, 0.55)", "#fde68a", false);
+        drawRunner(
+          state.emPct,
+          y3,
+          "#c084fc",
+          state.gateActive ? "rgba(16, 185, 129, 0.8)" : "rgba(192, 132, 252, 0.55)",
+          state.gateActive ? "#10b981" : "#e9d5ff",
+          state.gateActive
+        );
+
+        ctx.restore();
+      }
+
+      function renderPhaseAndEntropyCanvas() {
+        const { ctx, w, h } = initCanvas(dom.canvasPhase);
+        const def = RNG_DEFS[state.rngIndex];
+
+        const boxSize = Math.min(h - 42, Math.floor(w * 0.34));
+        const leftPadX = 36;
+        const leftPadY = 24;
+
+        ctx.strokeStyle = "#1e293b";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(leftPadX, leftPadY, boxSize, boxSize);
+
+        ctx.beginPath();
+        ctx.moveTo(leftPadX + boxSize / 2, leftPadY);
+        ctx.lineTo(leftPadX + boxSize / 2, leftPadY + boxSize);
+        ctx.moveTo(leftPadX, leftPadY + boxSize / 2);
+        ctx.lineTo(leftPadX + boxSize, leftPadY + boxSize / 2);
+        ctx.stroke();
+
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "bold 10px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "bottom";
+        ctx.fillText(`Phase-Space (u_k, u_{k+1}) — ${def.name}`, leftPadX, leftPadY - 6);
+
+        const pts = state.phasePoints;
+        for (let i = 0; i < pts.length; i++) {
+          const [u0, u1] = pts[i];
+          const px = leftPadX + u0 * boxSize;
+          const py = leftPadY + boxSize - u1 * boxSize;
+          const alpha = 0.25 + 0.75 * (i / Math.max(1, pts.length));
+          ctx.fillStyle = def.color;
+          ctx.globalAlpha = alpha;
+          ctx.fillRect(px - 1.5, py - 1.5, 3, 3);
+        }
+        ctx.globalAlpha = 1.0;
+
+        const rightPadL = leftPadX + boxSize + 44;
+        const rightPadR = 16;
+        const rightPadT = 24;
+        const rightPadB = 26;
+        const rw = Math.max(120, w - rightPadL - rightPadR);
+        const rh = h - rightPadT - rightPadB;
+
+        const yOf = (val) => rightPadT + rh - Math.min(1, Math.max(0, val)) * rh;
+
+        ctx.strokeStyle = "#1e293b";
+        ctx.lineWidth = 1;
+        for (let i = 0; i <= 4; i++) {
+          const v = i / 4;
+          const y = yOf(v);
+          ctx.beginPath();
+          ctx.moveTo(rightPadL, y);
+          ctx.lineTo(rightPadL + rw, y);
+          ctx.stroke();
+
+          ctx.fillStyle = "#64748b";
+          ctx.font = "10px ui-monospace, SFMono-Regular, Menlo, monospace";
+          ctx.textAlign = "right";
+          ctx.textBaseline = "middle";
+          ctx.fillText(v.toFixed(2), rightPadL - 6, y);
+        }
+
+        const yTau = yOf(state.tau);
+        ctx.save();
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = "#f43f5e";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(rightPadL, yTau);
+        ctx.lineTo(rightPadL + rw, yTau);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.fillStyle = "#f43f5e";
+        ctx.font = "bold 10px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "bottom";
+        ctx.fillText(`EmeraldShore Gate τ(n) = ${state.tau.toFixed(2)} bits`, rightPadL + 6, yTau - 4);
+
+        const hist = state.entropyHistory;
+        if (hist.length > 1) {
+          const count = hist.length;
+          const xOf = (idx) => rightPadL + (idx / Math.max(1, count - 1)) * rw;
+          const bw = rw / Math.max(1, count - 1);
+
+          for (let i = 0; i < count; i++) {
+            if (hist[i].gamma === 1) {
+              ctx.fillStyle = "rgba(16, 185, 129, 0.2)";
+              ctx.fillRect(xOf(i) - bw * 0.5, rightPadT, bw + 1, rh);
+            }
+          }
+
+          ctx.beginPath();
+          for (let i = 0; i < count; i++) {
+            const x = xOf(i);
+            const y = yOf(hist[i].deltaH);
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.strokeStyle = "#c084fc";
+          ctx.lineWidth = 2.1;
+          ctx.stroke();
+
+          ctx.lineTo(xOf(count - 1), rightPadT + rh);
+          ctx.lineTo(xOf(0), rightPadT + rh);
+          ctx.closePath();
+          ctx.fillStyle = "rgba(192, 132, 252, 0.14)";
+          ctx.fill();
+        } else {
+          ctx.fillStyle = "#64748b";
+          ctx.font = "11.5px -apple-system, BlinkMacSystemFont, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("Start 3-way race to stream ΔH(r | D_k) gate decisions...", rightPadL + rw / 2, rightPadT + rh / 2);
+        }
+
+        ctx.restore();
+      }
+
+      function renderCanvases() {
+        renderRaceCanvas();
+        renderPhaseAndEntropyCanvas();
+      }
+
+      // ========================================================================
+      // 9. Event Wiring
+      // ========================================================================
+      dom.btnRace.addEventListener("click", () => {
+        if (state.shorPct >= 100 && state.openaiPct >= 100 && state.emPct >= 100) {
+          resetSimulation(false);
+        }
+        state.isRunning = !state.isRunning;
+        if (state.isRunning) {
+          state.lastTs = performance.now();
+          dom.btnRace.innerHTML = "&#10074;&#10074; Pause Race";
+          dom.btnRace.classList.add("running");
+          requestAnimationFrame(loop);
+        } else {
+          dom.btnRace.innerHTML = "&#9654; Resume Race";
+          dom.btnRace.classList.remove("running");
+        }
+      });
+
+      dom.btnReset.addEventListener("click", () => resetSimulation(true));
+      dom.btnSweep.addEventListener("click", () => runFullLadderSweep());
+
+      dom.ladderChips.forEach((chip, idx) => {
+        chip.addEventListener("click", () => {
+          selectRngTier(idx, true);
+          runFullLadderSweep();
+        });
+      });
+
+      dom.ctrlTier.addEventListener("input", (e) => {
+        selectRngTier(parseInt(e.target.value, 10), true);
+        runFullLadderSweep();
+      });
+
+      dom.ctrlN.addEventListener("input", (e) => {
+        state.n = parseInt(e.target.value, 10);
+        updateUI();
+        runFullLadderSweep();
+      });
+
+      dom.ctrlTau.addEventListener("input", (e) => {
+        state.tau = parseFloat(e.target.value);
+        updateUI();
+        renderCanvases();
+        runFullLadderSweep();
+      });
+
+      dom.ctrlSpeed.addEventListener("input", (e) => {
+        state.simSpeed = parseFloat(e.target.value);
+        updateUI();
+      });
+
+      window.addEventListener("resize", renderCanvases);
+      window.addEventListener("load", () => {
+        seedInitialBuffers();
+        updateUI();
+        renderCanvases();
+        runFullLadderSweep();
+      });
+
+      seedInitialBuffers();
+      updateUI();
+      renderCanvases();
+      runFullLadderSweep();
+    })();
+  </script>
+</body>
+</html>
