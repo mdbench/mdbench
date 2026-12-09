@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Protected Page — Access Restricted</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: #000000;
+      color: #ffffff;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    #geo-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 0;
+    }
+
+    .viewport-stage {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: 100dvh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 16px 20px 14vh;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 560px;
+      background: rgba(0, 0, 0, 0.86);
+      border: 1px solid #ffffff;
+      padding: clamp(22px, 4vw, 36px);
+      box-shadow: 8px 8px 0 #ffffff;
+    }
+
+    .badge {
+      display: inline-block;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #000000;
+      background: #ffffff;
+      padding: 4px 10px;
+      margin-bottom: 16px;
+    }
+
+    h1 {
+      font-size: clamp(1.35rem, 3.6vw, 1.8rem);
+      font-weight: 700;
+      line-height: 1.2;
+      letter-spacing: -0.01em;
+      margin-bottom: 14px;
+      color: #ffffff;
+    }
+
+    p {
+      font-size: clamp(0.95rem, 2.2vw, 1.05rem);
+      line-height: 1.55;
+      color: #d4d4d4;
+      margin-bottom: 14px;
+    }
+
+    p strong {
+      color: #ffffff;
+    }
+
+    .notice {
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.35);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.85rem;
+      color: #ffffff;
+    }
+
+    @media (max-width: 600px) {
+      .viewport-stage {
+        padding: 16px 16px 18vh;
+      }
+
+      .card {
+        box-shadow: 5px 5px 0 #ffffff;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="geo-canvas" aria-hidden="true"></canvas>
+
+  <main class="viewport-stage" role="main">
+    <section class="card">
+      <div class="badge">Protected Page</div>
+      <h1>Access Restricted</h1>
+      <p>
+        The current page is a <strong>protected page</strong>. Unauthorized attempts to access it are not allowed.
+      </p>
+      <p>
+        Only authorized sessions and verified credentials are permitted to view or interact with this resource.
+      </p>
+      <div class="notice">
+        STATUS: PROTECTED // UNAUTHORIZED ACCESS PROHIBITED
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const canvas = document.getElementById('geo-canvas');
+      const ctx = canvas.getContext('2d');
+      let width = 0;
+      let height = 0;
+      let shapes = [];
+
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function createShapes() {
+        const count = width < 600 ? 14 : 24;
+        const types = ['triangle', 'square', 'hexagon', 'diamond', 'circle'];
+        shapes = Array.from({ length: count }, (_, i) => ({
+          type: types[i % types.length],
+          x: Math.random() * width,
+          y: Math.random() * height,
+          size: 16 + Math.random() * 44,
+          vx: (Math.random() - 0.5) * 0.45,
+          vy: (Math.random() - 0.5) * 0.45,
+          angle: Math.random() * Math.PI * 2,
+          vAngle: (Math.random() - 0.5) * 0.008,
+          alpha: 0.12 + Math.random() * 0.22
+        }));
+      }
+
+      function drawPolygon(sides, radius) {
+        ctx.beginPath();
+        for (let i = 0; i < sides; i++) {
+          const theta = (i * 2 * Math.PI) / sides - Math.PI / 2;
+          const px = Math.cos(theta) * radius;
+          const py = Math.sin(theta) * radius;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.stroke();
+      }
+
+      function render() {
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, width, height);
+
+        for (const s of shapes) {
+          s.x += s.vx;
+          s.y += s.vy;
+          s.angle += s.vAngle;
+
+          const pad = s.size + 10;
+          if (s.x < -pad) s.x = width + pad;
+          if (s.x > width + pad) s.x = -pad;
+          if (s.y < -pad) s.y = height + pad;
+          if (s.y > height + pad) s.y = -pad;
+
+          ctx.save();
+          ctx.translate(s.x, s.y);
+          ctx.rotate(s.angle);
+          ctx.strokeStyle = `rgba(255, 255, 255, ${s.alpha})`;
+          ctx.lineWidth = 1.25;
+
+          if (s.type === 'triangle') {
+            drawPolygon(3, s.size);
+          } else if (s.type === 'square') {
+            ctx.strokeRect(-s.size * 0.7, -s.size * 0.7, s.size * 1.4, s.size * 1.4);
+          } else if (s.type === 'hexagon') {
+            drawPolygon(6, s.size);
+          } else if (s.type === 'diamond') {
+            drawPolygon(4, s.size);
+          } else {
+            ctx.beginPath();
+            ctx.arc(0, 0, s.size * 0.75, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          ctx.restore();
+        }
+
+        requestAnimationFrame(render);
+      }
+
+      window.addEventListener('resize', () => {
+        resize();
+        createShapes();
+      });
+
+      resize();
+      createShapes();
+      render();
+    })();
+  </script>
+</body>
+</html>
