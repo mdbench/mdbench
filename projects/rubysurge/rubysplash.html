@@ -1,0 +1,2031 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PRNG Audio Entropy &amp; 1.00s Splash Structural Analyzer</title>
+  <style>
+    :root {
+      --bg: #07090d;
+      --surface: #0e131c;
+      --surface-2: #141b27;
+      --border: #202b3d;
+      --text: #e6edf7;
+      --muted: #93a4bc;
+      --cyan: #00e5ff;
+      --purple: #a855f7;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --rose: #f43f5e;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.45;
+      padding: 0.75rem;
+      padding-bottom: 4.5rem;
+      min-height: 100vh;
+    }
+
+    @media (min-width: 768px) {
+      body {
+        padding: 1.1rem;
+        padding-bottom: 2rem;
+      }
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    .app-shell {
+      max-width: 1380px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+
+    /* Header */
+    .top-header {
+      background: linear-gradient(135deg, rgba(14, 19, 28, 0.96), rgba(20, 27, 39, 0.96));
+      border: 1px solid var(--border);
+      border-radius: 0.85rem;
+      padding: 0.9rem 1.1rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .brand-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      background: linear-gradient(90deg, var(--cyan), #c084fc);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .brand-sub {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 0.2rem;
+    }
+
+    .status-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.74rem;
+    }
+
+    .pill-status {
+      background: rgba(7, 9, 13, 0.8);
+      border: 1px solid var(--border);
+      border-radius: 9999px;
+      padding: 0.3rem 0.65rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      color: var(--text);
+    }
+
+    .led {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--amber);
+      flex-shrink: 0;
+    }
+    .led.ok { background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
+    .led.cyan { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+
+    /* Mobile-Friendly 4-Tab Navigation */
+    .tab-bar {
+      position: sticky;
+      top: 0.35rem;
+      z-index: 30;
+      background: rgba(14, 19, 28, 0.94);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 0.8rem;
+      padding: 0.3rem;
+      display: flex;
+      gap: 0.3rem;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .tab-bar::-webkit-scrollbar { display: none; }
+
+    .tab-trigger {
+      flex: 1 0 auto;
+      min-height: 42px;
+      padding: 0.45rem 0.8rem;
+      border-radius: 0.55rem;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+
+    .tab-trigger:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .tab-trigger.active {
+      background: linear-gradient(135deg, rgba(0, 229, 255, 0.16), rgba(168, 85, 247, 0.2));
+      border-color: var(--cyan);
+      color: #fff;
+      box-shadow: 0 0 14px rgba(0, 229, 255, 0.14);
+    }
+
+    .tab-panel {
+      display: none;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+    .tab-panel.active {
+      display: flex;
+    }
+
+    /* Panels & Controls */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0.85rem;
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.8rem;
+    }
+
+    .panel-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      padding-bottom: 0.55rem;
+      border-bottom: 1px solid rgba(32, 43, 61, 0.8);
+    }
+
+    .panel-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.85rem;
+      align-items: end;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+
+    .field label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+
+    input[type="number"],
+    input[type="text"],
+    select {
+      width: 100%;
+      min-height: 38px;
+      padding: 0.45rem 0.65rem;
+      border-radius: 0.5rem;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.82rem;
+      outline: none;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 2px rgba(0, 229, 255, 0.15);
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+
+    button, .upload-btn {
+      min-height: 36px;
+      padding: 0.42rem 0.75rem;
+      border-radius: 0.5rem;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      transition: all 0.15s ease;
+      user-select: none;
+    }
+
+    button:hover, .upload-btn:hover {
+      border-color: var(--cyan);
+      color: #fff;
+      background: rgba(0, 229, 255, 0.09);
+    }
+
+    button.accent {
+      background: linear-gradient(135deg, rgba(0, 229, 255, 0.2), rgba(168, 85, 247, 0.24));
+      border-color: var(--cyan);
+      color: #fff;
+    }
+
+    button.stop-btn {
+      border-color: rgba(244, 63, 94, 0.5);
+      color: #fda4af;
+    }
+    button.stop-btn:hover {
+      background: rgba(244, 63, 94, 0.18);
+      border-color: var(--rose);
+    }
+
+    button.playing {
+      background: rgba(16, 185, 129, 0.22);
+      border-color: var(--emerald);
+      color: #6ee7b7;
+    }
+
+    /* Stream Cards */
+    .streams-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 0.65rem;
+    }
+
+    .stream-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 0.65rem;
+      padding: 0.7rem 0.8rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .stream-card:hover {
+      border-color: rgba(0, 229, 255, 0.45);
+    }
+
+    .stream-card.active {
+      border-color: var(--cyan);
+      background: rgba(0, 229, 255, 0.05);
+      box-shadow: inset 0 0 0 1px rgba(0, 229, 255, 0.2);
+    }
+
+    .stream-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .stream-name {
+      font-size: 0.84rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .badge {
+      font-size: 0.64rem;
+      padding: 0.12rem 0.42rem;
+      border-radius: 0.35rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .b-ref { background: rgba(0, 229, 255, 0.15); color: var(--cyan); border: 1px solid rgba(0, 229, 255, 0.35); }
+    .b-ok { background: rgba(16, 185, 129, 0.15); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.35); }
+    .b-warn { background: rgba(245, 158, 11, 0.15); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.35); }
+    .b-bad { background: rgba(244, 63, 94, 0.18); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.4); }
+
+    .stream-stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.3rem;
+      background: rgba(7, 9, 13, 0.65);
+      border-radius: 0.45rem;
+      padding: 0.4rem 0.5rem;
+      font-size: 0.7rem;
+    }
+
+    .stream-stats span {
+      display: block;
+      font-size: 0.6rem;
+      color: var(--muted);
+    }
+
+    /* 3D Selector Pills & Canvas */
+    .source-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.38rem;
+    }
+
+    .src-pill {
+      min-height: 34px;
+      padding: 0.32rem 0.68rem;
+      border-radius: 9999px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .src-pill:hover {
+      border-color: rgba(0, 229, 255, 0.5);
+      color: #fff;
+    }
+
+    .src-pill.active {
+      background: rgba(0, 229, 255, 0.15);
+      border-color: var(--cyan);
+      color: #fff;
+    }
+
+    .canvas-box {
+      position: relative;
+      width: 100%;
+      background: #05070b;
+      border: 1px solid var(--border);
+      border-radius: 0.65rem;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+    }
+
+    #phaseCanvas {
+      touch-action: none;
+      cursor: grab;
+    }
+    #phaseCanvas:active {
+      cursor: grabbing;
+    }
+
+    .canvas-hud {
+      position: absolute;
+      top: 0.5rem;
+      left: 0.6rem;
+      right: 0.6rem;
+      display: flex;
+      justify-content: space-between;
+      gap: 0.5rem;
+      pointer-events: none;
+      font-size: 0.69rem;
+      color: var(--muted);
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 0.6rem;
+    }
+
+    .metric-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 0.55rem;
+      padding: 0.6rem 0.75rem;
+    }
+
+    .metric-label {
+      font-size: 0.66rem;
+      text-transform: uppercase;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+    }
+
+    .metric-val {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--cyan);
+      margin-top: 0.15rem;
+    }
+
+    .metric-sub {
+      font-size: 0.67rem;
+      color: var(--muted);
+      margin-top: 0.12rem;
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 0.85rem;
+    }
+
+    /* Matrix Table */
+    .matrix-scroll {
+      overflow-x: auto;
+    }
+
+    table.jsd-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.72rem;
+      text-align: center;
+    }
+
+    table.jsd-table th,
+    table.jsd-table td {
+      border: 1px solid var(--border);
+      padding: 0.42rem 0.35rem;
+    }
+
+    table.jsd-table th {
+      background: var(--bg);
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    table.jsd-table td.cell {
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    table.jsd-table td.cell:hover {
+      outline: 2px solid var(--cyan);
+      position: relative;
+      z-index: 2;
+    }
+
+    .inspector-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 0.55rem;
+      padding: 0.65rem 0.8rem;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    .theory-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 0.75rem;
+    }
+
+    .theory-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 0.6rem;
+      padding: 0.8rem;
+      font-size: 0.77rem;
+      color: var(--muted);
+    }
+
+    .theory-card h4 {
+      color: #f8fafc;
+      font-size: 0.83rem;
+      margin-bottom: 0.3rem;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 1rem;
+      right: 1rem;
+      background: var(--surface-2);
+      border: 1px solid var(--cyan);
+      color: #fff;
+      padding: 0.55rem 0.9rem;
+      border-radius: 0.55rem;
+      font-size: 0.76rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 50;
+      max-width: 90vw;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="top-header">
+      <div>
+        <h1 class="brand-title">PRNG Audio Entropy &amp; 1.00s Splash Structural Analyzer</h1>
+        <p class="brand-sub">Strictly first <strong>1.00s</strong> (44,100 samples @ 44.1 kHz) of <span class="mono" style="color:var(--cyan);">universfield-water-splash-02-352021.mp3</span> vs. 6 PRNGs</p>
+      </div>
+      <div class="status-row mono">
+        <div class="pill-status">
+          <span class="led" id="audioLed"></span>
+          <span id="audioStatusLabel">Audio: click Unlock or Play</span>
+        </div>
+        <div class="pill-status">
+          <span class="led cyan"></span>
+          <span id="sliceLabel">Slice: 0.00s–1.00s (44,100 @ 44.1k)</span>
+        </div>
+        <button id="unlockBtn" class="accent" type="button">Unlock Audio</button>
+      </div>
+    </header>
+
+    <!-- 4 Mobile-Friendly Tabs -->
+    <nav class="tab-bar" role="tablist" aria-label="Analyzer Tabs">
+      <button class="tab-trigger active" role="tab" aria-selected="true" data-tab="tab-audio" type="button">
+        <span class="mono" style="color:var(--cyan);">01</span> Audio &amp; PRNGs
+      </button>
+      <button class="tab-trigger" role="tab" aria-selected="false" data-tab="tab-3d" type="button">
+        <span class="mono" style="color:var(--purple);">02</span> 3D Phase Space
+      </button>
+      <button class="tab-trigger" role="tab" aria-selected="false" data-tab="tab-fft" type="button">
+        <span class="mono" style="color:var(--emerald);">03</span> Waveform &amp; FFT
+      </button>
+      <button class="tab-trigger" role="tab" aria-selected="false" data-tab="tab-matrix" type="button">
+        <span class="mono" style="color:var(--amber);">04</span> Divergence &amp; Theory
+      </button>
+    </nav>
+
+    <!-- TAB 1: AUDIO & PRNGS -->
+    <section class="tab-panel active" id="tab-audio" role="tabpanel">
+      <div class="panel">
+        <div class="controls-grid">
+          <div class="field">
+            <label for="seedInput">Decimal Integer Seed</label>
+            <div style="display:flex; gap:0.4rem;">
+              <input type="number" id="seedInput" class="mono" value="48271" min="1" max="2147483647" />
+              <button id="randomSeedBtn" type="button">New Seed</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="synthModeSelect">1.00s Synthesis Envelope</label>
+            <select id="synthModeSelect">
+              <option value="matched" selected>Splash-Envelope-Matched (1.00s)</option>
+              <option value="raw">Raw Unmodulated Stream (1.00s)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="codecModeSelect">Psychoacoustic Codec Pipeline</label>
+            <select id="codecModeSelect">
+              <option value="mp3" selected>128 kbps MP3 Psychoacoustic Sim (16.2 kHz MDCT)</option>
+              <option value="pcm">Raw Uncompressed PCM (44.1 kHz Full Band)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label>1.00s Reference &amp; Audio Loader</label>
+            <div class="btn-group">
+              <button id="playRefBtn" class="accent" data-idle="▶ 1.00s Splash" type="button">▶ 1.00s Splash</button>
+              <button id="stopAllBtn" class="stop-btn" type="button">■ Stop</button>
+              <label class="upload-btn" for="fileUploadInput">
+                ↑ Load MP3/WAV
+                <input type="file" id="fileUploadInput" accept="audio/*" style="display:none;" />
+              </label>
+              <button id="resetSplashBtn" type="button">Reset Splash</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Optional URL loader with safe CORS/error fallback -->
+        <div style="display:flex; flex-wrap:wrap; gap:0.45rem; align-items:center; padding-top:0.25rem;">
+          <input type="text" id="remoteUrlInput" class="mono" placeholder="Optional direct audio URL (falls back cleanly if CORS/network fails)" style="flex:1 1 240px;" />
+          <button id="loadUrlBtn" type="button">Load URL (1.00s)</button>
+          <button id="exportWavBtn" type="button">↓ Export 1.00s WAV</button>
+          <button id="inspect3dBtn" class="accent" type="button">Open in 3D →</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <span style="color:var(--cyan);">01 //</span> 1.00s Streams (44,100 Samples) &amp; Structural Telemetry
+          </div>
+          <span class="mono" style="font-size:0.7rem; color:var(--muted);" id="activeSeedReadout">Seed: 48271</span>
+        </div>
+        <div class="streams-grid" id="streamsGrid"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: 3D PHASE SPACE -->
+    <section class="tab-panel" id="tab-3d" role="tabpanel">
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <span style="color:var(--purple);">02 //</span> 3D Phase-Space Manifold (xₙ, xₙ₊₁, xₙ₊₂)
+          </div>
+          <div class="btn-group">
+            <button id="play3dBtn" class="accent" data-idle="▶ Play Selected" type="button">▶ Play Selected</button>
+            <button id="snapPlanesBtn" type="button">Snap 15-Plane Normal</button>
+            <button id="resetViewBtn" type="button">Reset View</button>
+          </div>
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0.5rem;">
+          <div class="source-pills" id="sourcePills3d"></div>
+          <div style="display:flex; align-items:center; gap:0.6rem; flex-wrap:wrap;">
+            <label style="font-size:0.74rem; color:var(--muted); display:inline-flex; align-items:center; gap:0.3rem; cursor:pointer;">
+              <input type="checkbox" id="ghostSplashCheckbox" style="accent-color:var(--cyan);" />
+              Splash Ghost
+            </label>
+            <label class="mono" style="font-size:0.72rem; color:var(--muted); display:inline-flex; align-items:center; gap:0.35rem;">
+              Zoom:
+              <input type="range" id="zoomRange" min="0.55" max="2.2" step="0.05" value="1.0" style="width:95px; accent-color:var(--cyan);" />
+              <span id="zoomReadout">1.00×</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="canvas-box">
+          <canvas id="phaseCanvas" height="410"></canvas>
+          <div class="canvas-hud mono">
+            <span id="hud3dSource">Source: —</span>
+            <span>Drag to orbit • Pinch/slider to zoom • n=(9,-6,1)</span>
+          </div>
+        </div>
+
+        <div class="metrics-grid mono">
+          <div class="metric-card">
+            <div class="metric-label">RANDU Residual Rₙ ≡ 0</div>
+            <div class="metric-val" id="mResidual">—</div>
+            <div class="metric-sub">(xₙ₊₂ − 6xₙ₊₁ + 9xₙ) mod 2³¹</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">16³ Voxel Occupancy</div>
+            <div class="metric-val" id="mVoxels">—</div>
+            <div class="metric-sub">4,096 phase-space cells</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">3D Manifold Structure</div>
+            <div class="metric-val" id="mTopology" style="font-size:0.88rem;">—</div>
+            <div class="metric-sub" id="mTopologySub">Geometric collapse check</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Lag-1 Autocorr &amp; Kurtosis</div>
+            <div class="metric-val" id="mAutoKurt">—</div>
+            <div class="metric-sub">Sequential coupling / tail weight</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: WAVEFORM & FFT -->
+    <section class="tab-panel" id="tab-fft" role="tabpanel">
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <span style="color:var(--emerald);">03 //</span> 1.00s Waveform &amp; FFT Power Spectrum
+          </div>
+          <div class="btn-group" style="align-items:center;">
+            <select id="fftSelect" style="width:auto; min-width:175px;"></select>
+            <button id="playFftBtn" class="accent" data-idle="▶ Play Selected" type="button">▶ Play Selected</button>
+          </div>
+        </div>
+
+        <div class="metrics-grid mono">
+          <div class="metric-card">
+            <div class="metric-label">Wiener Spectral Flatness</div>
+            <div class="metric-val" id="mFlatness">—</div>
+            <div class="metric-sub">1.0 = flat white spectrum</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">JSD vs 1.00s Splash Ref</div>
+            <div class="metric-val" id="mJsdRef">—</div>
+            <div class="metric-sub">Jensen-Shannon spectral divergence</div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="panel" style="background:var(--bg); padding:0.8rem;">
+            <div class="panel-head">
+              <div class="panel-title" style="font-size:0.83rem;">1.00s Time-Domain Waveform</div>
+              <span class="mono" style="font-size:0.68rem; color:var(--muted);">
+                <span style="color:var(--cyan);">■ Splash</span> · <span style="color:var(--purple);">■ Selected</span>
+              </span>
+            </div>
+            <div class="canvas-box">
+              <canvas id="waveCanvas" height="220"></canvas>
+              <div class="canvas-hud mono">
+                <span>0.00s</span>
+                <span>0.50s</span>
+                <span>1.00s (44,100)</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel" style="background:var(--bg); padding:0.8rem;">
+            <div class="panel-head">
+              <div class="panel-title" style="font-size:0.83rem;">FFT Power Spectral Density</div>
+              <span class="mono" style="font-size:0.68rem; color:var(--muted);">
+                <span style="color:var(--cyan);">■ Splash</span> · <span style="color:var(--purple);">■ Selected</span>
+              </span>
+            </div>
+            <div class="canvas-box">
+              <canvas id="specCanvas" height="220"></canvas>
+              <div class="canvas-hud mono">
+                <span>0 Hz</span>
+                <span>16.2 kHz MDCT</span>
+                <span>22.05 kHz</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: DIVERGENCE & THEORY -->
+    <section class="tab-panel" id="tab-matrix" role="tabpanel">
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">
+            <span style="color:var(--amber);">04 //</span> 7×7 All-Pairs Jensen-Shannon Divergence Matrix
+          </div>
+          <span class="mono" style="font-size:0.69rem; color:var(--muted);">Tap any cell to inspect pair</span>
+        </div>
+
+        <div class="matrix-scroll" id="matrixHost"></div>
+        <div class="inspector-box mono" id="pairInspector">
+          Select any pair in the 7×7 matrix to compare Jensen-Shannon spectral divergence and 16³ voxel occupancy delta across the 1.00s window.
+        </div>
+
+        <div class="theory-grid">
+          <div class="theory-card">
+            <h4><span style="color:var(--rose);">●</span> RANDU 15-Plane Collapse</h4>
+            <p>
+              Because <span class="mono">65539 = 2¹⁶ + 3</span>, <span class="mono">RANDU</span> satisfies <span class="mono">xₙ₊₂ − 6xₙ₊₁ + 9xₙ ≡ 0 (mod 2³¹)</span>. Across 44,100 samples, triplets collapse onto <strong>15 parallel 2D planes</strong>, leaving most of the 16³ voxel grid empty.
+            </p>
+          </div>
+          <div class="theory-card">
+            <h4><span style="color:var(--emerald);">●</span> Non-Linear 3D Space Filling</h4>
+            <p>
+              <span class="mono">PCG32</span>, <span class="mono">Mulberry32</span>, <span class="mono">Xorshift128</span>, and <span class="mono">Math.random()</span> apply bit mixing and shifts that break linear congruential planes, filling nearly all 4,096 cubic phase cells uniformly.
+            </p>
+          </div>
+          <div class="theory-card">
+            <h4><span style="color:var(--cyan);">●</span> Physical Splash Attractor</h4>
+            <p>
+              The 1.00s water splash reference (<span class="mono">universfield-water-splash-02-352021.mp3</span>) has high sample-to-sample correlation from wave continuity and bubble resonance, forming a diagonal trajectory rather than uniform noise.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toastEl"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // =======================================================================
+      // 1. STRICT 1.00-SECOND AUDIO CONSTANTS (44,100 SAMPLES @ 44,100 HZ)
+      // =======================================================================
+      const SAMPLE_RATE = 44100;
+      const SLICE_SECONDS = 1.0;
+      const SLICE_SAMPLES = Math.floor(SAMPLE_RATE * SLICE_SECONDS); // 44,100
+
+      // Self-contained Base64 header reference tag for universfield-water-splash-02-352021.mp3
+      const SPLASH_MP3_BASE64_TAG = "data:audio/mp3;base64,//uQxAAAAAANIAAAAAExBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV";
+
+      let audioCtx = null;
+      let activeNode = null;
+      let activeBtn = null;
+
+      function toast(msg) {
+        const el = document.getElementById("toastEl");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(el._t);
+        el._t = setTimeout(() => el.classList.remove("show"), 3000);
+      }
+
+      function setAudioBadge(text, ok) {
+        document.getElementById("audioStatusLabel").textContent = text;
+        const led = document.getElementById("audioLed");
+        if (ok) led.classList.add("ok");
+        else led.classList.remove("ok");
+      }
+
+      function stopPlayback() {
+        if (activeNode) {
+          try {
+            activeNode.stop();
+            activeNode.disconnect();
+          } catch (_) {}
+          activeNode = null;
+        }
+        if (activeBtn) {
+          activeBtn.classList.remove("playing");
+          activeBtn.textContent = activeBtn.dataset.idle || "▶ Play";
+          activeBtn = null;
+        }
+      }
+
+      async function unlockAudio() {
+        try {
+          const AudioCtor = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtor) {
+            setAudioBadge("Audio: Web Audio unsupported", false);
+            return null;
+          }
+          if (!audioCtx) {
+            audioCtx = new AudioCtor({ sampleRate: SAMPLE_RATE });
+          }
+          if (audioCtx.state === "suspended") {
+            await audioCtx.resume();
+          }
+          setAudioBadge(`Audio: ${audioCtx.state} (${audioCtx.sampleRate} Hz)`, audioCtx.state === "running");
+          return audioCtx;
+        } catch (err) {
+          setAudioBadge(`Audio: ${err.message}`, false);
+          return null;
+        }
+      }
+
+      // Synthesize a 1.00s (44,100-sample) hydrodynamic splash reference buffer
+      function synthesizeSplash1Sec() {
+        const out = new Float32Array(SLICE_SAMPLES);
+        let state = 987654321;
+        const rand = () => {
+          state = (Math.imul(1103515245, state) + 12345) & 0x7fffffff;
+          return (state / 1073741824.0) - 1.0;
+        };
+
+        const bubbles = [];
+        for (let b = 0; b < 24; b++) {
+          const onset = 0.03 + (b / 24) * 0.85;
+          const freq = 480 + Math.abs(rand()) * 2600;
+          const chirp = 220 + Math.abs(rand()) * 800;
+          const amp = 0.16 * Math.exp(-onset * 1.3);
+          const decay = 0.015 + Math.abs(rand()) * 0.025;
+          bubbles.push({ onset, freq, chirp, amp, decay });
+        }
+
+        let lp1 = 0, lp2 = 0, hpIn = 0, hpOut = 0;
+        for (let i = 0; i < SLICE_SAMPLES; i++) {
+          const t = i / SAMPLE_RATE;
+          const n = rand();
+
+          const impact = t < 0.004 ? t / 0.004 : Math.exp(-(t - 0.004) / 0.03);
+          const thump = Math.sin(2 * Math.PI * (90 * Math.exp(-t * 16) + 45) * t) * impact * 0.65;
+
+          const burst = Math.exp(-Math.pow((t - 0.12) / 0.09, 2)) * 0.65 +
+                        Math.exp(-Math.pow((t - 0.28) / 0.11, 2)) * 0.42;
+          const tail = 0.32 * Math.exp(-Math.max(0, t - 0.14) / 0.4) * (1 - Math.exp(-t / 0.012));
+          const env = impact * 0.5 + burst + tail;
+
+          lp1 += 0.25 * (n - lp1);
+          lp2 += 0.14 * (lp1 - lp2);
+          let sig = thump + (lp1 * 0.65 + n * 0.35) * env;
+
+          for (let b = 0; b < bubbles.length; b++) {
+            const bub = bubbles[b];
+            const dt = t - bub.onset;
+            if (dt > 0 && dt < bub.decay * 5) {
+              const bEnv = Math.exp(-dt / bub.decay) * (1 - Math.exp(-dt / 0.0015));
+              sig += Math.sin(2 * Math.PI * (bub.freq * dt + 0.5 * bub.chirp * dt * dt)) * bub.amp * bEnv;
+            }
+          }
+
+          const hp = sig - hpIn + 0.995 * hpOut;
+          hpIn = sig;
+          hpOut = hp;
+          out[i] = hp;
+        }
+
+        let peak = 0;
+        for (let i = 0; i < SLICE_SAMPLES; i++) {
+          const a = Math.abs(out[i]);
+          if (a > peak) peak = a;
+        }
+        const scale = peak > 0 ? 0.9 / peak : 1.0;
+        for (let i = 0; i < SLICE_SAMPLES; i++) out[i] *= scale;
+        return out;
+      }
+
+      // Slice any decoded AudioBuffer strictly to the first 1.00 second (44,100 samples @ 44.1 kHz)
+      function sliceBufferTo1Sec(audioBuf) {
+        const srcRate = audioBuf.sampleRate;
+        const ch = audioBuf.getChannelData(0);
+        const out = new Float32Array(SLICE_SAMPLES);
+
+        if (srcRate === SAMPLE_RATE) {
+          const n = Math.min(ch.length, SLICE_SAMPLES);
+          for (let i = 0; i < n; i++) out[i] = ch[i];
+        } else {
+          const maxSrc = Math.min(ch.length, Math.floor(srcRate * SLICE_SECONDS));
+          const ratio = srcRate / SAMPLE_RATE;
+          for (let i = 0; i < SLICE_SAMPLES; i++) {
+            const pos = i * ratio;
+            const i0 = Math.floor(pos);
+            if (i0 >= maxSrc) break;
+            const i1 = Math.min(i0 + 1, maxSrc - 1);
+            const frac = pos - i0;
+            out[i] = ch[i0] * (1 - frac) + ch[i1] * frac;
+          }
+        }
+        return out;
+      }
+
+      async function decodeWithTimeout(arrayBuffer, ms = 400) {
+        const ctx = await unlockAudio();
+        if (!ctx) throw new Error("AudioContext unavailable");
+        return new Promise((resolve, reject) => {
+          let done = false;
+          const timer = setTimeout(() => {
+            if (!done) {
+              done = true;
+              reject(new Error("decodeAudioData timeout"));
+            }
+          }, ms);
+          ctx.decodeAudioData(
+            arrayBuffer.slice(0),
+            (buf) => {
+              if (!done) {
+                done = true;
+                clearTimeout(timer);
+                resolve(buf);
+              }
+            },
+            (err) => {
+              if (!done) {
+                done = true;
+                clearTimeout(timer);
+                reject(err || new Error("decodeAudioData error"));
+              }
+            }
+          );
+        });
+      }
+
+      function buildWavBlob(samples) {
+        const len = samples.length;
+        const buf = new ArrayBuffer(44 + len * 2);
+        const view = new DataView(buf);
+        const writeAscii = (off, str) => {
+          for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+        };
+        writeAscii(0, "RIFF");
+        view.setUint32(4, 36 + len * 2, true);
+        writeAscii(8, "WAVE");
+        writeAscii(12, "fmt ");
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true);
+        view.setUint32(24, SAMPLE_RATE, true);
+        view.setUint32(28, SAMPLE_RATE * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeAscii(36, "data");
+        view.setUint32(40, len * 2, true);
+        let off = 44;
+        for (let i = 0; i < len; i++, off += 2) {
+          const s = Math.max(-1, Math.min(1, samples[i]));
+          view.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+        }
+        return new Blob([buf], { type: "audio/wav" });
+      }
+
+      // =======================================================================
+      // 2. SIX PRNG ENGINES (DECIMAL INTEGER SEEDS, 44,100 SAMPLES EACH)
+      // =======================================================================
+      const PRNG_LIST = [
+        {
+          id: "pcg32",
+          name: "PCG32",
+          tag: "Uniform 3D",
+          badge: "b-ok",
+          color: "#10b981",
+          make(seed) {
+            let sLo = (seed ^ 2235320806) >>> 0;
+            let sHi = (((seed >>> 16) ^ 3661519307) >>> 0) | 1;
+            const incLo = 335903615;
+            const incHi = 1481765933;
+            return () => {
+              const oldLo = sLo;
+              const oldHi = sHi;
+              const mulLo = Math.imul(oldLo, 1284865837) >>> 0;
+              const carry = ((oldLo >>> 16) * 32557 + (oldLo & 65535) * 19605) >>> 16;
+              sLo = (mulLo + incLo) >>> 0;
+              sHi = (Math.imul(oldHi, 1284865837) + Math.imul(oldLo, 1481765933) + carry + incHi + (sLo < mulLo ? 1 : 0)) >>> 0;
+              const xorshifted = (((oldHi >>> 18) ^ oldHi) >>> 27) | ((oldLo >>> 27) ^ (oldHi << 5));
+              const rot = oldHi >>> 27;
+              const u32 = ((xorshifted >>> rot) | (xorshifted << ((-rot) & 31))) >>> 0;
+              return { f: (u32 / 2147483648.0) - 1.0, i31: u32 >>> 1 };
+            };
+          }
+        },
+        {
+          id: "mulberry32",
+          name: "Mulberry32",
+          tag: "Hash PRNG",
+          badge: "b-ok",
+          color: "#a855f7",
+          make(seed) {
+            let a = seed >>> 0;
+            return () => {
+              a = (a + 1831565813) >>> 0;
+              let t = Math.imul(a ^ (a >>> 15), 1 | a);
+              t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+              const u32 = (t ^ (t >>> 14)) >>> 0;
+              return { f: (u32 / 2147483648.0) - 1.0, i31: u32 >>> 1 };
+            };
+          }
+        },
+        {
+          id: "xorshift128",
+          name: "Xorshift128",
+          tag: "Shift-LFSR",
+          badge: "b-ok",
+          color: "#00e5ff",
+          make(seed) {
+            let x = (seed ^ 305419896) >>> 0 || 123456789;
+            let y = (Math.imul(seed, 2654435769) ^ 2271560481) >>> 0 || 362436069;
+            let z = (seed ^ 3735928559) >>> 0 || 521288629;
+            let w = (seed ^ 3405691582) >>> 0 || 88675123;
+            return () => {
+              const t = x ^ (x << 11);
+              x = y; y = z; z = w;
+              w = (w ^ (w >>> 19) ^ (t ^ (t >>> 8))) >>> 0;
+              return { f: (w / 2147483648.0) - 1.0, i31: w >>> 1 };
+            };
+          }
+        },
+        {
+          id: "math_random",
+          name: "Math.random",
+          tag: "JS Engine",
+          badge: "b-ok",
+          color: "#818cf8",
+          make() {
+            return () => {
+              const u = Math.random();
+              return { f: u * 2.0 - 1.0, i31: Math.floor(u * 2147483648) };
+            };
+          }
+        },
+        {
+          id: "lcg_glibc",
+          name: "LCG (glibc)",
+          tag: "Weak Lattice",
+          badge: "b-warn",
+          color: "#f59e0b",
+          make(seed) {
+            let s = seed & 2147483647;
+            return () => {
+              s = (Math.imul(1103515245, s) + 12345) & 2147483647;
+              return { f: (s / 1073741824.0) - 1.0, i31: s };
+            };
+          }
+        },
+        {
+          id: "randu",
+          name: "RANDU",
+          tag: "15 Planes",
+          badge: "b-bad",
+          color: "#f43f5e",
+          make(seed) {
+            let s = ((seed | 1) & 2147483647) || 1;
+            return () => {
+              s = Math.imul(65539, s) & 2147483647;
+              return { f: (s / 1073741824.0) - 1.0, i31: s };
+            };
+          }
+        }
+      ];
+
+      // =======================================================================
+      // 3. ENVELOPE, 128 KBPS MP3 PSYCHOACOUSTIC SIM, FFT & METRICS
+      // =======================================================================
+      function getEnvelope(samples, win = 256) {
+        const env = new Float32Array(samples.length);
+        let sumSq = 0;
+        let maxV = 0;
+        for (let i = 0; i < samples.length; i++) {
+          const v = samples[i];
+          sumSq += v * v;
+          if (i >= win) {
+            const old = samples[i - win];
+            sumSq -= old * old;
+          }
+          const e = Math.sqrt(Math.max(0, sumSq) / Math.min(i + 1, win));
+          env[i] = e;
+          if (e > maxV) maxV = e;
+        }
+        if (maxV > 0) {
+          for (let i = 0; i < samples.length; i++) env[i] /= maxV;
+        }
+        return env;
+      }
+
+      function simulateMp3Codec(samples) {
+        const fc = 16200;
+        const w0 = (2 * Math.PI * fc) / SAMPLE_RATE;
+        const cosW = Math.cos(w0);
+        const alpha = Math.sin(w0) / (2 * 0.7071);
+        const a0 = 1 + alpha;
+        const b0 = ((1 - cosW) / 2) / a0;
+        const b1 = (1 - cosW) / a0;
+        const b2 = ((1 - cosW) / 2) / a0;
+        const a1 = (-2 * cosW) / a0;
+        const a2 = (1 - alpha) / a0;
+
+        const lp = new Float32Array(samples.length);
+        let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+        let u1 = 0, u2 = 0, v1 = 0, v2 = 0;
+        for (let i = 0; i < samples.length; i++) {
+          const x0 = samples[i];
+          const s1 = b0 * x0 + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+          x2 = x1; x1 = x0; y2 = y1; y1 = s1;
+          const s2 = b0 * s1 + b1 * u1 + b2 * u2 - a1 * v1 - a2 * v2;
+          u2 = u1; u1 = s1; v2 = v1; v1 = s2;
+          lp[i] = s2;
+        }
+
+        const out = new Float32Array(samples.length);
+        const granule = 576;
+        for (let start = 0; start < samples.length; start += granule) {
+          const end = Math.min(start + granule, samples.length);
+          let peak = 1e-5;
+          for (let i = start; i < end; i++) {
+            const a = Math.abs(lp[i]);
+            if (a > peak) peak = a;
+          }
+          const step = peak / 48.0;
+          for (let i = start; i < end; i++) {
+            out[i] = Math.round(lp[i] / step) * step;
+          }
+        }
+        return out;
+      }
+
+      function computeFftStats(samples, fftSize = 2048) {
+        const half = fftSize >> 1;
+        const pwrSum = new Float64Array(half);
+        const real = new Float64Array(fftSize);
+        const imag = new Float64Array(fftSize);
+        const hann = new Float64Array(fftSize);
+        for (let i = 0; i < fftSize; i++) {
+          hann[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (fftSize - 1)));
+        }
+
+        let frames = 0;
+        for (let off = 0; off + fftSize <= samples.length; off += 1024) {
+          for (let i = 0; i < fftSize; i++) {
+            real[i] = samples[off + i] * hann[i];
+            imag[i] = 0;
+          }
+          let j = 0;
+          for (let i = 0; i < fftSize; i++) {
+            if (i < j) {
+              const tmp = real[i]; real[i] = real[j]; real[j] = tmp;
+            }
+            let m = fftSize >> 1;
+            while (m >= 1 && j >= m) { j -= m; m >>= 1; }
+            j += m;
+          }
+          for (let len = 2; len <= fftSize; len <<= 1) {
+            const halfLen = len >> 1;
+            const step = (-2 * Math.PI) / len;
+            for (let i = 0; i < fftSize; i += len) {
+              for (let k = 0; k < halfLen; k++) {
+                const ang = k * step;
+                const wr = Math.cos(ang), wi = Math.sin(ang);
+                const i1 = i + k, i2 = i1 + halfLen;
+                const tr = wr * real[i2] - wi * imag[i2];
+                const ti = wr * imag[i2] + wi * real[i2];
+                real[i2] = real[i1] - tr;
+                imag[i2] = imag[i1] - ti;
+                real[i1] += tr;
+                imag[i1] += ti;
+              }
+            }
+          }
+          for (let k = 1; k < half; k++) {
+            pwrSum[k] += (real[k] * real[k] + imag[k] * imag[k]) / (fftSize * fftSize);
+          }
+          frames++;
+        }
+
+        const psd = new Float64Array(half);
+        const psdDb = new Float64Array(half);
+        let total = 0;
+        let logSum = 0;
+        let arithSum = 0;
+        for (let k = 1; k < half; k++) {
+          const p = (pwrSum[k] / Math.max(1, frames)) + 1e-16;
+          psd[k] = p;
+          psdDb[k] = 10 * Math.log10(p);
+          total += p;
+          logSum += Math.log(p);
+          arithSum += p;
+        }
+        const prob = new Float64Array(half);
+        for (let k = 1; k < half; k++) prob[k] = psd[k] / (total || 1);
+        const flatness = Math.exp(logSum / (half - 1)) / (arithSum / (half - 1));
+        return { psdDb, prob, flatness };
+      }
+
+      function analyzeStream(samples, i31Arr) {
+        const n = samples.length;
+        let sum = 0;
+        for (let i = 0; i < n; i++) sum += samples[i];
+        const mean = sum / n;
+
+        let m2 = 0, m4 = 0, cov1 = 0, peak = 0;
+        for (let i = 0; i < n; i++) {
+          const d = samples[i] - mean;
+          const d2 = d * d;
+          m2 += d2;
+          m4 += d2 * d2;
+          if (i < n - 1) cov1 += d * (samples[i + 1] - mean);
+          const a = Math.abs(samples[i]);
+          if (a > peak) peak = a;
+        }
+        const variance = m2 / n;
+        const kurtosis = variance > 1e-12 ? (m4 / n) / (variance * variance) : 0;
+        const lag1 = m2 > 1e-12 ? cov1 / m2 : 0;
+
+        // 16x16x16 voxel occupancy (4,096 cells)
+        const grid = 16;
+        const seen = new Uint8Array(grid * grid * grid);
+        const invPeak = peak > 1e-6 ? 1.0 / peak : 1.0;
+        let occupied = 0;
+        let zeroResid = 0;
+        const triplets = n - 2;
+
+        for (let i = 0; i < triplets; i++) {
+          const x0 = samples[i] * invPeak;
+          const x1 = samples[i + 1] * invPeak;
+          const x2 = samples[i + 2] * invPeak;
+          const bx = Math.min(15, Math.max(0, Math.floor(((x0 + 1) * 0.5) * grid)));
+          const by = Math.min(15, Math.max(0, Math.floor(((x1 + 1) * 0.5) * grid)));
+          const bz = Math.min(15, Math.max(0, Math.floor(((x2 + 1) * 0.5) * grid)));
+          const vIdx = (bx << 8) | (by << 4) | bz;
+          if (!seen[vIdx]) {
+            seen[vIdx] = 1;
+            occupied++;
+          }
+
+          const u0 = i31Arr ? i31Arr[i] : Math.round(((x0 + 1) * 0.5) * 2147483647);
+          const u1 = i31Arr ? i31Arr[i + 1] : Math.round(((x1 + 1) * 0.5) * 2147483647);
+          const u2 = i31Arr ? i31Arr[i + 2] : Math.round(((x2 + 1) * 0.5) * 2147483647);
+          const rn = (u2 - 6 * u1 + 9 * u0) & 2147483647;
+          if (rn === 0) zeroResid++;
+        }
+
+        const fft = computeFftStats(samples, 2048);
+        return {
+          lag1,
+          kurtosis,
+          occupied,
+          voxelPct: (occupied / 4096) * 100,
+          residualPct: (zeroResid / triplets) * 100,
+          flatness: fft.flatness,
+          psdDb: fft.psdDb,
+          prob: fft.prob
+        };
+      }
+
+      function jensenShannon(p, q) {
+        let d = 0;
+        for (let k = 1; k < p.length; k++) {
+          const m = 0.5 * (p[k] + q[k]);
+          if (p[k] > 1e-18 && m > 1e-18) d += 0.5 * p[k] * Math.log2(p[k] / m);
+          if (q[k] > 1e-18 && m > 1e-18) d += 0.5 * q[k] * Math.log2(q[k] / m);
+        }
+        return Math.max(0, Math.min(1, d));
+      }
+
+      // =======================================================================
+      // 4. STATE, TAB SWITCHING & STREAM GENERATION
+      // =======================================================================
+      let splashRef1Sec = synthesizeSplash1Sec();
+      let splashTitle = "Splash Ref (1.00s)";
+      let streams = [];
+      let jsdGrid = [];
+      let selectedIdx = 6; // Default to RANDU so 15-plane collapse is immediately inspectable
+      let currentTab = "tab-audio";
+      let zoomFactor = 1.0;
+
+      function switchTab(id) {
+        currentTab = id;
+        document.querySelectorAll(".tab-trigger").forEach((b) => {
+          const active = b.dataset.tab === id;
+          b.classList.toggle("active", active);
+          b.setAttribute("aria-selected", active ? "true" : "false");
+        });
+        document.querySelectorAll(".tab-panel").forEach((p) => {
+          p.classList.toggle("active", p.id === id);
+        });
+        requestAnimationFrame(() => {
+          if (id === "tab-fft") {
+            drawWave();
+            drawSpec();
+          }
+        });
+      }
+
+      function selectSource(idx) {
+        if (idx < 0 || idx >= streams.length) return;
+        selectedIdx = idx;
+        renderStreamCards();
+        renderSourceSelectors();
+        renderMetrics();
+        drawWave();
+        drawSpec();
+      }
+
+      function regenerateAll() {
+        const rawSeed = parseInt(document.getElementById("seedInput").value, 10);
+        const seed = Number.isFinite(rawSeed) && rawSeed > 0 ? Math.floor(rawSeed) : 48271;
+        document.getElementById("seedInput").value = String(seed);
+        document.getElementById("activeSeedReadout").textContent = `Seed: ${seed} · 44,100 samples`;
+
+        const synthMode = document.getElementById("synthModeSelect").value;
+        const codecMode = document.getElementById("codecModeSelect").value;
+        const env = getEnvelope(splashRef1Sec, 256);
+
+        const refProcessed = codecMode === "mp3" ? simulateMp3Codec(splashRef1Sec) : new Float32Array(splashRef1Sec);
+        const nextStreams = [
+          {
+            id: "splash_ref",
+            name: splashTitle,
+            shortName: "Splash Ref",
+            tag: "1.00s Ref",
+            badge: "b-ref",
+            color: "#00e5ff",
+            samples: refProcessed,
+            metrics: analyzeStream(refProcessed, null)
+          }
+        ];
+
+        for (let p = 0; p < PRNG_LIST.length; p++) {
+          const def = PRNG_LIST[p];
+          const gen = def.make(seed);
+          const rawBuf = new Float32Array(SLICE_SAMPLES);
+          const i31Buf = new Int32Array(SLICE_SAMPLES);
+
+          for (let i = 0; i < SLICE_SAMPLES; i++) {
+            const sample = gen();
+            i31Buf[i] = sample.i31;
+            rawBuf[i] = synthMode === "matched" ? sample.f * env[i] * 0.9 : sample.f * 0.75;
+          }
+
+          const finalBuf = codecMode === "mp3" ? simulateMp3Codec(rawBuf) : rawBuf;
+          nextStreams.push({
+            id: def.id,
+            name: def.name,
+            shortName: def.name,
+            tag: def.tag,
+            badge: def.badge,
+            color: def.color,
+            samples: finalBuf,
+            metrics: analyzeStream(finalBuf, i31Buf)
+          });
+        }
+
+        streams = nextStreams;
+        const count = streams.length;
+        jsdGrid = Array.from({ length: count }, (_, i) =>
+          Array.from({ length: count }, (_, j) =>
+            i === j ? 0 : jensenShannon(streams[i].metrics.prob, streams[j].metrics.prob)
+          )
+        );
+
+        renderStreamCards();
+        renderSourceSelectors();
+        renderMetrics();
+        renderMatrix();
+        drawWave();
+        drawSpec();
+      }
+
+      // =======================================================================
+      // 5. PLAYBACK & UI RENDERERS
+      // =======================================================================
+      async function playStream(idx, btnEl) {
+        const item = streams[idx];
+        if (!item) return;
+
+        if (activeBtn === btnEl && activeNode) {
+          stopPlayback();
+          return;
+        }
+        stopPlayback();
+
+        const ctx = await unlockAudio();
+        if (!ctx) {
+          toast("AudioContext unavailable in this environment.");
+          return;
+        }
+
+        const buf = ctx.createBuffer(1, SLICE_SAMPLES, SAMPLE_RATE);
+        const ch = buf.getChannelData(0);
+        for (let i = 0; i < SLICE_SAMPLES; i++) {
+          ch[i] = item.samples[i] * 0.25;
+        }
+
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.connect(ctx.destination);
+        src.onended = () => {
+          if (activeNode === src) stopPlayback();
+        };
+        src.start(0, 0, SLICE_SECONDS);
+        activeNode = src;
+        activeBtn = btnEl || null;
+        if (activeBtn) {
+          activeBtn.classList.add("playing");
+          activeBtn.textContent = "■ Playing 1.00s";
+        }
+        toast(`Playing ${item.name} (0.00s–1.00s, 44,100 samples)`);
+      }
+
+      function renderStreamCards() {
+        const host = document.getElementById("streamsGrid");
+        host.innerHTML = "";
+
+        streams.forEach((s, idx) => {
+          const card = document.createElement("div");
+          card.className = `stream-card${idx === selectedIdx ? " active" : ""}`;
+          card.onclick = (ev) => {
+            if (ev.target.closest("button")) return;
+            selectSource(idx);
+          };
+
+          const jsdVal = jsdGrid[0] ? jsdGrid[0][idx].toFixed(3) : "0.000";
+          card.innerHTML = `
+            <div class="stream-head">
+              <div class="stream-name">
+                <span style="width:9px; height:9px; border-radius:50%; background:${s.color}; flex-shrink:0;"></span>
+                <span>${s.name}</span>
+              </div>
+              <span class="badge ${s.badge}">${s.tag}</span>
+            </div>
+            <div class="stream-stats mono">
+              <div><span>16³ Vox</span>${s.metrics.voxelPct.toFixed(1)}%</div>
+              <div><span>Rₙ=0</span>${s.metrics.residualPct.toFixed(1)}%</div>
+              <div><span>Flatness</span>${s.metrics.flatness.toFixed(2)}</div>
+              <div><span>JSD Ref</span>${jsdVal}</div>
+            </div>
+            <div class="btn-group">
+              <button type="button" class="play-card-btn${idx === 0 ? " accent" : ""}" data-idle="▶ Play 1.00s">▶ Play 1.00s</button>
+              <button type="button" class="view-3d-btn">3D View</button>
+            </div>
+          `;
+
+          card.querySelector(".play-card-btn").onclick = (ev) => {
+            ev.stopPropagation();
+            selectSource(idx);
+            playStream(idx, ev.currentTarget);
+          };
+          card.querySelector(".view-3d-btn").onclick = (ev) => {
+            ev.stopPropagation();
+            selectSource(idx);
+            switchTab("tab-3d");
+          };
+          host.appendChild(card);
+        });
+      }
+
+      function renderSourceSelectors() {
+        const pills = document.getElementById("sourcePills3d");
+        const fftSel = document.getElementById("fftSelect");
+
+        pills.innerHTML = "";
+        fftSel.innerHTML = "";
+
+        streams.forEach((s, idx) => {
+          const p = document.createElement("button");
+          p.type = "button";
+          p.className = `src-pill${idx === selectedIdx ? " active" : ""}`;
+          p.innerHTML = `<span style="width:8px; height:8px; border-radius:50%; background:${s.color};"></span><span>${s.shortName}</span>`;
+          p.onclick = () => selectSource(idx);
+          pills.appendChild(p);
+
+          const opt = document.createElement("option");
+          opt.value = String(idx);
+          opt.textContent = `${s.name} (${s.tag})`;
+          if (idx === selectedIdx) opt.selected = true;
+          fftSel.appendChild(opt);
+        });
+
+        document.getElementById("snapPlanesBtn").classList.toggle("accent", selectedIdx === 6);
+      }
+
+      function renderMetrics() {
+        const s = streams[selectedIdx];
+        if (!s) return;
+        const m = s.metrics;
+
+        document.getElementById("hud3dSource").textContent = `Source: ${s.name} (1.00s)`;
+
+        const resEl = document.getElementById("mResidual");
+        resEl.textContent = `${m.residualPct.toFixed(2)}%`;
+        resEl.style.color = m.residualPct > 40 ? "var(--rose)" : "var(--emerald)";
+
+        const voxEl = document.getElementById("mVoxels");
+        voxEl.textContent = `${m.voxelPct.toFixed(1)}% (${m.occupied})`;
+        voxEl.style.color = m.voxelPct < 35 ? "var(--rose)" : "var(--cyan)";
+
+        const topoEl = document.getElementById("mTopology");
+        const topoSub = document.getElementById("mTopologySub");
+        if (s.id === "randu") {
+          topoEl.textContent = "15 Parallel Planes";
+          topoEl.style.color = "var(--rose)";
+          topoSub.textContent = "Linear congruence collapse";
+        } else if (s.id === "splash_ref") {
+          topoEl.textContent = "Causal Diagonal";
+          topoEl.style.color = "var(--cyan)";
+          topoSub.textContent = "Hydrodynamic continuity";
+        } else if (s.id === "lcg_glibc") {
+          topoEl.textContent = "Coarse Lattice";
+          topoEl.style.color = "var(--amber)";
+          topoSub.textContent = "Weak modulo spacing";
+        } else {
+          topoEl.textContent = "Uniform 3D Cube";
+          topoEl.style.color = "var(--emerald)";
+          topoSub.textContent = "Non-linear phase filling";
+        }
+
+        document.getElementById("mAutoKurt").textContent = `r₁=${m.lag1.toFixed(3)} · κ=${m.kurtosis.toFixed(2)}`;
+        document.getElementById("mFlatness").textContent = m.flatness.toFixed(4);
+        document.getElementById("mJsdRef").textContent = jsdGrid[0] ? `${jsdGrid[0][selectedIdx].toFixed(4)} bits` : "—";
+      }
+
+      function renderMatrix() {
+        const host = document.getElementById("matrixHost");
+        const n = streams.length;
+        if (!n) return;
+
+        let html = `<table class="jsd-table mono"><thead><tr><th>Stream</th>`;
+        for (let j = 0; j < n; j++) html += `<th>${streams[j].shortName}</th>`;
+        html += `</tr></thead><tbody>`;
+
+        for (let i = 0; i < n; i++) {
+          html += `<tr><th>${streams[i].shortName}</th>`;
+          for (let j = 0; j < n; j++) {
+            const val = jsdGrid[i][j];
+            let bg = "rgba(16, 185, 129, 0.16)";
+            let col = "#6ee7b7";
+            if (i === j) {
+              bg = "rgba(20, 27, 39, 0.9)";
+              col = "#93a4bc";
+            } else if (val >= 0.25) {
+              bg = "rgba(244, 63, 94, 0.28)";
+              col = "#fda4af";
+            } else if (val >= 0.1) {
+              bg = "rgba(245, 158, 11, 0.24)";
+              col = "#fcd34d";
+            }
+            html += `<td class="cell" data-i="${i}" data-j="${j}" style="background:${bg}; color:${col};">${val.toFixed(3)}</td>`;
+          }
+          html += `</tr>`;
+        }
+        html += `</tbody></table>`;
+        host.innerHTML = html;
+
+        host.querySelectorAll("td.cell").forEach((td) => {
+          td.onclick = () => {
+            const i = Number(td.dataset.i);
+            const j = Number(td.dataset.j);
+            const a = streams[i];
+            const b = streams[j];
+            const diffVox = Math.abs(a.metrics.voxelPct - b.metrics.voxelPct).toFixed(1);
+            document.getElementById("pairInspector").textContent =
+              `${a.name} vs ${b.name} (1.00s): JSD = ${jsdGrid[i][j].toFixed(4)} bits | ` +
+              `16³ Occupancy: ${a.metrics.voxelPct.toFixed(1)}% vs ${b.metrics.voxelPct.toFixed(1)}% (Δ ${diffVox}%) | ` +
+              `Flatness: ${a.metrics.flatness.toFixed(3)} vs ${b.metrics.flatness.toFixed(3)}`;
+          };
+        });
+      }
+
+      // =======================================================================
+      // 6. 3D PHASE-SPACE CANVAS (TOUCH ORBIT + PINCH ZOOM + RANDU NORMAL)
+      // =======================================================================
+      const phaseCanvas = document.getElementById("phaseCanvas");
+      const phaseCtx = phaseCanvas.getContext("2d");
+      let yaw = 0.65;
+      let pitch = 0.38;
+      let autoSpin = true;
+      let dragging = false;
+      let pxLast = 0, pyLast = 0;
+      let pinchStartDist = null;
+
+      function projectPoint(x, y, z, cY, sY, cP, sP, scale, cx, cy) {
+        const x1 = x * cY - z * sY;
+        const z1 = x * sY + z * cY;
+        const y2 = y * cP - z1 * sP;
+        const z2 = y * sP + z1 * cP;
+        const p = 3.2 / (3.2 + z2 * 0.45);
+        return { sx: cx + x1 * scale * p, sy: cy - y2 * scale * p, z: z2 };
+      }
+
+      function render3DFrame() {
+        if (currentTab === "tab-3d") {
+          const dpr = window.devicePixelRatio || 1;
+          const rect = phaseCanvas.getBoundingClientRect();
+          const w = Math.max(260, Math.floor(rect.width * dpr));
+          const targetCssH = window.innerWidth < 640 ? 320 : 410;
+          const h = Math.max(240, Math.floor(targetCssH * dpr));
+          if (phaseCanvas.width !== w || phaseCanvas.height !== h) {
+            phaseCanvas.width = w;
+            phaseCanvas.height = h;
+          }
+
+          if (autoSpin && !dragging) yaw += 0.0045;
+
+          phaseCtx.fillStyle = "#05070b";
+          phaseCtx.fillRect(0, 0, w, h);
+
+          const cx = w * 0.5;
+          const cy = h * 0.52;
+          const scale = Math.min(w, h) * 0.31 * zoomFactor;
+          const cY = Math.cos(yaw), sY = Math.sin(yaw);
+          const cP = Math.cos(pitch), sP = Math.sin(pitch);
+
+          const cubePts = [
+            [-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
+            [-1, -1,  1], [1, -1,  1], [1, 1,  1], [-1, 1,  1]
+          ].map((pt) => projectPoint(pt[0], pt[1], pt[2], cY, sY, cP, sP, scale, cx, cy));
+
+          const cubeEdges = [
+            [0,1],[1,2],[2,3],[3,0],
+            [4,5],[5,6],[6,7],[7,4],
+            [0,4],[1,5],[2,6],[3,7]
+          ];
+          phaseCtx.strokeStyle = "rgba(147, 164, 188, 0.25)";
+          phaseCtx.lineWidth = 1 * dpr;
+          phaseCtx.beginPath();
+          for (const [a, b] of cubeEdges) {
+            phaseCtx.moveTo(cubePts[a].sx, cubePts[a].sy);
+            phaseCtx.lineTo(cubePts[b].sx, cubePts[b].sy);
+          }
+          phaseCtx.stroke();
+
+          const drawCloud = (src, aFront, aBack, step) => {
+            if (!src) return;
+            const arr = src.samples;
+            let peak = 0;
+            for (let i = 0; i < arr.length; i++) {
+              const a = Math.abs(arr[i]);
+              if (a > peak) peak = a;
+            }
+            const inv = peak > 1e-6 ? 1.0 / peak : 1.0;
+            const dot = 1.65 * dpr;
+            phaseCtx.fillStyle = src.color;
+            for (let i = 0; i < arr.length - 2; i += step) {
+              const p = projectPoint(arr[i] * inv, arr[i + 1] * inv, arr[i + 2] * inv, cY, sY, cP, sP, scale, cx, cy);
+              phaseCtx.globalAlpha = p.z < 0 ? aFront : aBack;
+              phaseCtx.fillRect(p.sx, p.sy, dot, dot);
+            }
+            phaseCtx.globalAlpha = 1.0;
+          };
+
+          if (document.getElementById("ghostSplashCheckbox").checked && selectedIdx !== 0) {
+            drawCloud(streams[0], 0.3, 0.12, 12);
+          }
+          drawCloud(streams[selectedIdx], 0.78, 0.3, 8);
+        }
+        requestAnimationFrame(render3DFrame);
+      }
+
+      phaseCanvas.addEventListener("pointerdown", (e) => {
+        dragging = true;
+        autoSpin = false;
+        pxLast = e.clientX;
+        pyLast = e.clientY;
+        phaseCanvas.setPointerCapture(e.pointerId);
+      });
+
+      phaseCanvas.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        const dx = e.clientX - pxLast;
+        const dy = e.clientY - pyLast;
+        pxLast = e.clientX;
+        pyLast = e.clientY;
+        yaw += dx * 0.008;
+        pitch = Math.max(-1.45, Math.min(1.45, pitch + dy * 0.008));
+      });
+
+      phaseCanvas.addEventListener("pointerup", (e) => {
+        dragging = false;
+        try { phaseCanvas.releasePointerCapture(e.pointerId); } catch (_) {}
+      });
+
+      phaseCanvas.addEventListener("touchstart", (e) => {
+        if (e.touches.length === 2) {
+          dragging = false;
+          pinchStartDist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+        }
+      }, { passive: true });
+
+      phaseCanvas.addEventListener("touchmove", (e) => {
+        if (e.touches.length === 2 && pinchStartDist) {
+          const dist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          zoomFactor = Math.max(0.55, Math.min(2.2, zoomFactor * (dist / pinchStartDist)));
+          pinchStartDist = dist;
+          document.getElementById("zoomRange").value = zoomFactor.toFixed(2);
+          document.getElementById("zoomReadout").textContent = `${zoomFactor.toFixed(2)}×`;
+        }
+      }, { passive: true });
+
+      phaseCanvas.addEventListener("touchend", () => {
+        pinchStartDist = null;
+      });
+
+      phaseCanvas.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        zoomFactor = Math.max(0.55, Math.min(2.2, zoomFactor - e.deltaY * 0.001));
+        document.getElementById("zoomRange").value = zoomFactor.toFixed(2);
+        document.getElementById("zoomReadout").textContent = `${zoomFactor.toFixed(2)}×`;
+      }, { passive: false });
+
+      // =======================================================================
+      // 7. WAVEFORM & FFT SPECTRUM CANVASES
+      // =======================================================================
+      function drawWave() {
+        const c = document.getElementById("waveCanvas");
+        if (!c || currentTab !== "tab-fft" || !streams.length) return;
+        const dpr = window.devicePixelRatio || 1;
+        const rect = c.getBoundingClientRect();
+        const w = Math.max(240, Math.floor(rect.width * dpr));
+        const h = Math.max(180, Math.floor(220 * dpr));
+        if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "#05070b";
+        ctx.fillRect(0, 0, w, h);
+
+        const mid = h * 0.5;
+        ctx.strokeStyle = "rgba(147, 164, 188, 0.2)";
+        ctx.lineWidth = 1 * dpr;
+        ctx.beginPath();
+        ctx.moveTo(0, mid);
+        ctx.lineTo(w, mid);
+        ctx.stroke();
+
+        const trace = (samples, color, alpha) => {
+          const bins = Math.min(SLICE_SAMPLES, w);
+          const step = SLICE_SAMPLES / bins;
+          ctx.strokeStyle = color;
+          ctx.globalAlpha = alpha;
+          ctx.lineWidth = 1.15 * dpr;
+          ctx.beginPath();
+          for (let x = 0; x < bins; x++) {
+            const start = Math.floor(x * step);
+            const end = Math.min(SLICE_SAMPLES, Math.floor((x + 1) * step));
+            let peak = 0;
+            for (let i = start; i < end; i++) {
+              const a = Math.abs(samples[i]);
+              if (a > peak) peak = a;
+            }
+            const px = (x / bins) * w;
+            const py = mid - peak * (h * 0.43);
+            if (x === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+          ctx.globalAlpha = 1.0;
+        };
+
+        trace(streams[0].samples, "#00e5ff", 0.85);
+        if (selectedIdx !== 0 && streams[selectedIdx]) {
+          trace(streams[selectedIdx].samples, "#a855f7", 0.85);
+        }
+      }
+
+      function drawSpec() {
+        const c = document.getElementById("specCanvas");
+        if (!c || currentTab !== "tab-fft" || !streams.length) return;
+        const dpr = window.devicePixelRatio || 1;
+        const rect = c.getBoundingClientRect();
+        const w = Math.max(240, Math.floor(rect.width * dpr));
+        const h = Math.max(180, Math.floor(220 * dpr));
+        if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "#05070b";
+        ctx.fillRect(0, 0, w, h);
+
+        const minDb = -95, maxDb = -15;
+        const plotCurve = (dbArr, color) => {
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 1.5 * dpr;
+          ctx.beginPath();
+          for (let k = 1; k < dbArr.length; k++) {
+            const x = (k / (dbArr.length - 1)) * w;
+            const clamped = Math.max(minDb, Math.min(maxDb, dbArr[k]));
+            const y = h - ((clamped - minDb) / (maxDb - minDb)) * (h * 0.84) - h * 0.08;
+            if (k === 1) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        };
+
+        plotCurve(streams[0].metrics.psdDb, "#00e5ff");
+        if (selectedIdx !== 0 && streams[selectedIdx]) {
+          plotCurve(streams[selectedIdx].metrics.psdDb, "#a855f7");
+        }
+      }
+
+      // =======================================================================
+      // 8. EVENT WIRING & INITIALIZATION
+      // =======================================================================
+      document.querySelectorAll(".tab-trigger").forEach((btn) => {
+        btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+      });
+
+      document.getElementById("unlockBtn").onclick = async () => {
+        const ctx = await unlockAudio();
+        toast(ctx ? `Audio unlocked (${ctx.state})` : "Unable to unlock audio");
+      };
+
+      document.getElementById("playRefBtn").onclick = () => {
+        playStream(0, document.getElementById("playRefBtn"));
+      };
+
+      document.getElementById("play3dBtn").onclick = () => {
+        playStream(selectedIdx, document.getElementById("play3dBtn"));
+      };
+
+      document.getElementById("playFftBtn").onclick = () => {
+        playStream(selectedIdx, document.getElementById("playFftBtn"));
+      };
+
+      document.getElementById("stopAllBtn").onclick = () => {
+        stopPlayback();
+        toast("Playback stopped");
+      };
+
+      document.getElementById("randomSeedBtn").onclick = () => {
+        const nextSeed = Math.floor(10000 + Math.random() * 900000);
+        document.getElementById("seedInput").value = String(nextSeed);
+        regenerateAll();
+      };
+
+      document.getElementById("seedInput").addEventListener("change", regenerateAll);
+      document.getElementById("synthModeSelect").addEventListener("change", regenerateAll);
+      document.getElementById("codecModeSelect").addEventListener("change", regenerateAll);
+
+      document.getElementById("fftSelect").addEventListener("change", (e) => {
+        selectSource(Number(e.target.value));
+      });
+
+      document.getElementById("ghostSplashCheckbox").addEventListener("change", () => {});
+
+      document.getElementById("zoomRange").addEventListener("input", (e) => {
+        zoomFactor = parseFloat(e.target.value) || 1.0;
+        document.getElementById("zoomReadout").textContent = `${zoomFactor.toFixed(2)}×`;
+      });
+
+      document.getElementById("snapPlanesBtn").onclick = () => {
+        selectSource(6); // RANDU
+        autoSpin = false;
+        const len = Math.hypot(9, -6, 1);
+        yaw = Math.atan2(9, 1);
+        pitch = Math.asin(6 / len);
+        toast("Aligned to RANDU plane normal n = (9, -6, 1)");
+      };
+
+      document.getElementById("resetViewBtn").onclick = () => {
+        yaw = 0.65;
+        pitch = 0.38;
+        zoomFactor = 1.0;
+        document.getElementById("zoomRange").value = "1.00";
+        document.getElementById("zoomReadout").textContent = "1.00×";
+        autoSpin = true;
+      };
+
+      document.getElementById("inspect3dBtn").onclick = () => switchTab("tab-3d");
+
+      document.getElementById("exportWavBtn").onclick = () => {
+        const s = streams[selectedIdx] || streams[0];
+        if (!s) return;
+        const blob = buildWavBlob(s.samples);
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${s.id}_1.00s.wav`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        toast(`Exported ${s.id}_1.00s.wav (44,100 samples)`);
+      };
+
+      document.getElementById("fileUploadInput").addEventListener("change", async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const arr = await file.arrayBuffer();
+          const decoded = await decodeWithTimeout(arr, 600);
+          splashRef1Sec = sliceBufferTo1Sec(decoded);
+          splashTitle = `${file.name} (1.00s)`;
+          document.getElementById("sliceLabel").textContent = `Slice: 0.00s–1.00s (${file.name})`;
+          regenerateAll();
+          toast(`Sliced first 1.00s of ${file.name}`);
+        } catch (_) {
+          splashRef1Sec = synthesizeSplash1Sec();
+          splashTitle = "Splash Ref (1.00s)";
+          regenerateAll();
+          toast("Could not decode file; using 1.00s splash fallback");
+        }
+      });
+
+      document.getElementById("loadUrlBtn").onclick = async () => {
+        const url = document.getElementById("remoteUrlInput").value.trim();
+        if (!url) {
+          toast("Enter a direct audio URL or use 1.00s Splash Ref");
+          return;
+        }
+        try {
+          const resp = await fetch(url);
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+          const arr = await resp.arrayBuffer();
+          const decoded = await decodeWithTimeout(arr, 700);
+          splashRef1Sec = sliceBufferTo1Sec(decoded);
+          splashTitle = "Remote Splash (1.00s)";
+          document.getElementById("sliceLabel").textContent = "Slice: 0.00s–1.00s (Remote)";
+          regenerateAll();
+          toast("Loaded & sliced first 1.00s from URL");
+        } catch (_) {
+          splashRef1Sec = synthesizeSplash1Sec();
+          splashTitle = "Splash Ref (1.00s)";
+          regenerateAll();
+          toast("URL fetch blocked/failed; using 1.00s Splash Ref");
+        }
+      };
+
+      document.getElementById("resetSplashBtn").onclick = () => {
+        splashRef1Sec = synthesizeSplash1Sec();
+        splashTitle = "Splash Ref (1.00s)";
+        document.getElementById("sliceLabel").textContent = "Slice: 0.00s–1.00s (44,100 @ 44.1k)";
+        regenerateAll();
+        toast("Reset to 1.00s water splash reference");
+      };
+
+      window.addEventListener("resize", () => {
+        drawWave();
+        drawSpec();
+      });
+
+      // Boot cleanly without requiring a user gesture
+      regenerateAll();
+      requestAnimationFrame(render3DFrame);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1928 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>RubySurge — MP3 Room Juncture Grader &amp; RANDU Mic Sweetspot Confirm</title>
+<style>
+  :root {
+    --bg: #07090d;
+    --panel: #0e131b;
+    --panel-alt: #131a26;
+    --border: #1e293b;
+    --cyan: #00f0ff;
+    --cyan-dim: rgba(0, 240, 255, 0.14);
+    --purple: #a855f7;
+    --purple-dim: rgba(168, 85, 247, 0.16);
+    --emerald: #10b981;
+    --emerald-dim: rgba(16, 185, 129, 0.16);
+    --amber: #f59e0b;
+    --rose: #f43f5e;
+    --silver: #cbd5e1;
+    --muted: #64748b;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--silver);
+    font-family: var(--font-sans);
+    line-height: 1.45;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  header {
+    background: linear-gradient(180deg, #0b1019 0%, #07090d 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .brand h1 {
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    color: #f8fafc;
+  }
+
+  .brand p {
+    font-size: 0.74rem;
+    color: var(--muted);
+  }
+
+  .status-pill {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--cyan);
+  }
+
+  .tabs {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    gap: 6px;
+    padding: 10px 16px;
+    background: rgba(7, 9, 13, 0.94);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+  }
+
+  .tab-btn {
+    background: var(--panel);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+  }
+
+  .tab-btn.active {
+    background: linear-gradient(135deg, var(--cyan-dim), var(--purple-dim));
+    color: #fff;
+    border-color: var(--cyan);
+    box-shadow: 0 0 12px rgba(0, 240, 255, 0.18);
+  }
+
+  main {
+    max-width: 1140px;
+    margin: 0 auto;
+    padding: 16px;
+  }
+
+  .tab-panel {
+    display: none;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .tab-panel.active {
+    display: flex;
+  }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 14px;
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+  }
+
+  .card h2 {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: #f8fafc;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .dropzone {
+    border: 1.5px dashed rgba(0, 240, 255, 0.45);
+    background: rgba(0, 240, 255, 0.04);
+    border-radius: 10px;
+    padding: 18px 14px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .dropzone:hover, .dropzone.dragover {
+    border-color: var(--cyan);
+    background: rgba(0, 240, 255, 0.10);
+  }
+
+  .dropzone-title {
+    font-weight: 600;
+    color: #f8fafc;
+    font-size: 0.88rem;
+  }
+
+  .dropzone-sub {
+    font-size: 0.74rem;
+    color: var(--muted);
+    margin-top: 4px;
+    font-family: var(--font-mono);
+  }
+
+  .control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-bottom: 11px;
+  }
+
+  .control-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.79rem;
+  }
+
+  .control-row label {
+    color: var(--silver);
+  }
+
+  .val-tag {
+    font-family: var(--font-mono);
+    color: var(--cyan);
+    font-size: 0.76rem;
+  }
+
+  select, input[type="number"], input[type="range"], input[type="text"] {
+    width: 100%;
+    background: var(--panel-alt);
+    color: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+  }
+
+  input[type="range"] {
+    padding: 0;
+    height: 6px;
+    accent-color: var(--cyan);
+  }
+
+  .btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  button.action-btn {
+    flex: 1 1 140px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--cyan);
+    background: var(--cyan-dim);
+    color: #fff;
+    font-family: var(--font-mono);
+    font-size: 0.79rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+
+  button.action-btn:hover {
+    background: rgba(0, 240, 255, 0.26);
+  }
+
+  button.action-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  button.action-btn.purple {
+    border-color: var(--purple);
+    background: var(--purple-dim);
+  }
+
+  button.action-btn.purple:hover {
+    background: rgba(168, 85, 247, 0.30);
+  }
+
+  button.action-btn.emerald {
+    border-color: var(--emerald);
+    background: var(--emerald-dim);
+  }
+
+  button.action-btn.amber {
+    border-color: var(--amber);
+    background: rgba(245, 158, 11, 0.16);
+  }
+
+  button.action-btn.secondary {
+    border-color: var(--border);
+    background: var(--panel-alt);
+    color: var(--silver);
+  }
+
+  button.action-btn.danger {
+    border-color: rgba(244, 63, 94, 0.5);
+    background: rgba(244, 63, 94, 0.14);
+    color: #fecdd3;
+  }
+
+  .grade-banner {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    flex-wrap: wrap;
+  }
+
+  .grade-badge {
+    width: 68px;
+    height: 68px;
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-weight: 800;
+    font-size: 1.85rem;
+    border: 2px solid var(--cyan);
+    background: var(--cyan-dim);
+    color: #fff;
+    flex-shrink: 0;
+  }
+
+  .grade-badge span {
+    font-size: 0.65rem;
+    font-weight: 600;
+    color: var(--cyan);
+    margin-top: -2px;
+  }
+
+  .grade-badge.grade-S, .grade-badge.grade-A {
+    border-color: var(--emerald);
+    background: var(--emerald-dim);
+  }
+  .grade-badge.grade-S span, .grade-badge.grade-A span {
+    color: var(--emerald);
+  }
+
+  .grade-badge.grade-B, .grade-badge.grade-C {
+    border-color: var(--cyan);
+    background: var(--cyan-dim);
+  }
+
+  .grade-badge.grade-D, .grade-badge.grade-F {
+    border-color: var(--purple);
+    background: var(--purple-dim);
+  }
+  .grade-badge.grade-D span, .grade-badge.grade-F span {
+    color: var(--purple);
+  }
+
+  .metrics-bar {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 10px;
+  }
+
+  .metric-box {
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+
+  .metric-label {
+    font-size: 0.68rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .metric-value {
+    font-family: var(--font-mono);
+    font-size: 1.02rem;
+    font-weight: 700;
+    color: var(--cyan);
+    margin-top: 2px;
+  }
+
+  .metric-value.purple {
+    color: var(--purple);
+  }
+
+  .metric-value.emerald {
+    color: var(--emerald);
+  }
+
+  .metric-value.amber {
+    color: var(--amber);
+  }
+
+  .progress-wrap {
+    width: 100%;
+    height: 7px;
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    overflow: hidden;
+    margin-top: 10px;
+  }
+
+  .progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--cyan), var(--emerald));
+    transition: width 0.1s linear;
+  }
+
+  canvas {
+    width: 100%;
+    background: #05070a;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    display: block;
+  }
+
+  #roomHeatmapCanvas {
+    height: 320px;
+    cursor: pointer;
+  }
+
+  #rtTimelineCanvas {
+    height: 150px;
+  }
+
+  #timelineCanvas {
+    height: 270px;
+    cursor: pointer;
+  }
+
+  #compareCanvas {
+    height: 240px;
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    font-size: 0.74rem;
+    font-family: var(--font-mono);
+    margin-top: 8px;
+  }
+
+  .legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  .table-wrap {
+    overflow-x: auto;
+    max-height: 410px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+  }
+
+  th, td {
+    padding: 8px 10px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+
+  th {
+    background: var(--panel-alt);
+    color: var(--cyan);
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+
+  .pill {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-weight: 600;
+  }
+
+  .pill-emerald {
+    background: var(--emerald-dim);
+    border: 1px solid var(--emerald);
+    color: #d1fae5;
+  }
+
+  .pill-purple {
+    background: var(--purple-dim);
+    border: 1px solid var(--purple);
+    color: #f3e8ff;
+  }
+
+  .pill-amber {
+    background: rgba(245, 158, 11, 0.16);
+    border: 1px solid var(--amber);
+    color: #fef3c7;
+  }
+
+  .mini-btn {
+    background: var(--panel-alt);
+    color: var(--cyan);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    cursor: pointer;
+  }
+
+  .mini-btn:hover {
+    border-color: var(--cyan);
+  }
+
+  .mini-btn.del {
+    color: #fda4af;
+  }
+
+  .live-box {
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    margin-top: 10px;
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+  }
+
+  .sweetspot-alert {
+    border-color: var(--amber);
+    background: rgba(245, 158, 11, 0.12);
+    color: #fef3c7;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+      <rect x="4" y="4" width="28" height="28" rx="4" stroke="#00f0ff" stroke-width="1.4"/>
+      <circle cx="18" cy="19" r="8.5" stroke="#a855f7" stroke-width="1.6" stroke-dasharray="3 2"/>
+      <circle cx="18" cy="19" r="3.5" fill="#10b981"/>
+      <line x1="11" y1="5" x2="25" y2="5" stroke="#00f0ff" stroke-width="2.5"/>
+    </svg>
+    <div>
+      <h1>RubySurge — MP3 Room Juncture Grader</h1>
+      <p>RANDU Counter-Phase Superposition, Live Playback &amp; Mic Sweetspot Confirmation</p>
+    </div>
+  </div>
+  <div class="status-pill" id="dbStatus">IndexedDB: Connecting...</div>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button class="tab-btn active" data-tab="analyzer">01 MP3 Analyzer &amp; Room</button>
+  <button class="tab-btn" data-tab="timeline">02 Song Juncture Timeline</button>
+  <button class="tab-btn" data-tab="leaderboard">03 IndexedDB Leaderboard</button>
+</nav>
+
+<main>
+  <!-- TAB 1: MP3 ANALYZER & ROOM -->
+  <section class="tab-panel active" id="tab-analyzer">
+    <div class="grid-2">
+      <div class="card">
+        <h2>Audio Source (.MP3 / .WAV / .OGG)</h2>
+        <div class="dropzone" id="dropzone">
+          <div class="dropzone-title" id="fileTitle">Tap or Drop MP3 / Audio File Here</div>
+          <div class="dropzone-sub" id="fileMeta">Full-song Web Audio decode &amp; room scan</div>
+          <input type="file" id="audioFileInput" accept="audio/*,.mp3,.wav,.ogg,.flac,.m4a" style="display:none;" />
+        </div>
+
+        <div class="btn-row">
+          <button class="action-btn" id="analyzeBtn" disabled>Analyze Loaded Track</button>
+          <button class="action-btn purple" id="demoTrackBtn">Load &amp; Analyze Synthetic Demo</button>
+        </div>
+
+        <div class="btn-row">
+          <button class="action-btn emerald" id="playTrackBtn" disabled>&#9654; Play Track</button>
+          <button class="action-btn amber" id="micConfirmBtn">&#127908; Enable Mic &amp; Confirm Sweetspot</button>
+          <button class="action-btn secondary" id="stopAllBtn">&#9632; Stop</button>
+        </div>
+
+        <div class="progress-wrap">
+          <div class="progress-fill" id="scanProgress"></div>
+        </div>
+        <div class="control-row" style="margin-top:6px;">
+          <span class="val-tag" id="scanStatusText">Waiting for audio file or synthetic demo...</span>
+          <span class="val-tag" id="scanPctText">0%</span>
+        </div>
+
+        <div class="live-box" id="micLiveBox">
+          <div><strong>Playback &amp; Mic Status:</strong> <span id="liveStatusText">Idle (RANDU Locked)</span></div>
+          <div style="margin-top:4px;"><strong>Mic Crest / Trough / Novelty:</strong> <span id="micTelemetryText">Mic not active</span></div>
+          <div style="margin-top:4px;"><strong>Estimated Standing Offset vs. Computer:</strong> <span id="standGuidanceText">Analyze or select a juncture to compute approximate room position.</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Room &amp; RANDU Ray Geometry</h2>
+        <div class="grid-2" style="gap:8px; margin-bottom:8px;">
+          <div class="control-group" style="margin-bottom:0;">
+            <div class="control-row">
+              <label for="roomPreset">Room Preset</label>
+            </div>
+            <select id="roomPreset">
+              <option value="12x10" selected>Studio Hall (12m × 10m)</option>
+              <option value="8x6">Listening Room (8m × 6m)</option>
+              <option value="18x14">Chamber Venue (18m × 14m)</option>
+              <option value="24x18">Concert Atrium (24m × 18m)</option>
+            </select>
+          </div>
+          <div class="control-group" style="margin-bottom:0;">
+            <div class="control-row">
+              <label for="prngSelect">PRNG Ray Engine (RANDU Locked)</label>
+            </div>
+            <select id="prngSelect" disabled>
+              <option value="randu" selected>RANDU (Locked)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-2" style="gap:8px;">
+          <div class="control-group" style="margin-bottom:0;">
+            <div class="control-row">
+              <label for="seedInput">RANDU Seed</label>
+              <span class="val-tag">Odd Integer</span>
+            </div>
+            <input type="number" id="seedInput" value="48271" min="1" max="2147483646" />
+          </div>
+          <div class="control-group" style="margin-bottom:0;">
+            <div class="control-row">
+              <label for="rayCountSlider">Initial Reverb Rays</label>
+              <span class="val-tag" id="rayCountVal">12 Rays</span>
+            </div>
+            <input type="range" id="rayCountSlider" min="4" max="24" step="1" value="12" />
+          </div>
+        </div>
+
+        <div class="control-group" style="margin-top:8px; margin-bottom:0;">
+          <div class="control-row">
+            <label for="thresholdSlider">Counter-Phase High/Low Threshold (±Ψ)</label>
+            <span class="val-tag" id="thresholdVal">0.28</span>
+          </div>
+          <input type="range" id="thresholdSlider" min="0.10" max="0.65" step="0.02" value="0.28" />
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Realtime Juncture Timeline (Live Playhead) <span class="val-tag" id="rtPlayheadLabel">00:00.000</span></h2>
+      <canvas id="rtTimelineCanvas" width="960" height="170"></canvas>
+      <div class="legend">
+        <span><i class="dot" style="background:#00f0ff"></i> +Ψ Crest</span>
+        <span><i class="dot" style="background:#a855f7"></i> −Ψ Trough</span>
+        <span><i class="dot" style="background:#10b981"></i> Ring Juncture Hit</span>
+        <span><i class="dot" style="background:#f59e0b"></i> Live Playhead &amp; Current Juncture</span>
+      </div>
+    </div>
+
+    <!-- Grade & Summary Banner -->
+    <div class="grade-banner">
+      <div class="grade-badge" id="gradeBadge">
+        --
+        <span id="gradeScoreLabel">0 / 100</span>
+      </div>
+      <div style="flex:1; min-width:220px;">
+        <div style="font-weight:700; color:#f8fafc; font-size:0.95rem;" id="verdictTitle">No Song Analyzed Yet</div>
+        <div style="font-size:0.78rem; color:var(--silver); margin-top:3px;" id="verdictDesc">
+          Upload an MP3/audio track or run the synthetic RANDU demo track to test if simultaneous High (+Ψ) and Low (−Ψ) Ring junctures emerge anywhere in the room.
+        </div>
+      </div>
+      <button class="action-btn emerald" id="saveDbBtn" disabled style="flex:0 1 170px;">Saved to IndexedDB</button>
+    </div>
+
+    <div class="metrics-bar">
+      <div class="metric-box">
+        <div class="metric-label">Ring Junctures Found</div>
+        <div class="metric-value emerald" id="statJunctures">0</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">First Hit Timestamp</div>
+        <div class="metric-value" id="statFirstHit">None</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">Peak High / Low (±Ψ)</div>
+        <div class="metric-value purple" id="statPeakBalance">0.000</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">Mic Sweetspot Hits</div>
+        <div class="metric-value amber" id="statMicSweetspots">0</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2D Room Sweet-Spot Heatmap (Where High &amp; Low Collide During Song)</h2>
+      <canvas id="roomHeatmapCanvas" width="960" height="380"></canvas>
+      <div class="legend">
+        <span><i class="dot" style="background:#00f0ff"></i> Front Musical Stage / Computer Source</span>
+        <span><i class="dot" style="background:#a855f7"></i> RANDU Wall Bounce Points</span>
+        <span><i class="dot" style="background:#10b981"></i> Ring Juncture Hotspots</span>
+        <span><i class="dot" style="background:#f59e0b"></i> Confirmed Mic Sweetspot</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: SONG JUNCTURE TIMELINE -->
+  <section class="tab-panel" id="tab-timeline">
+    <div class="card">
+      <h2>Full-Song Counter-Phase Superposition Timeline (+Ψ Crest vs. −Ψ Trough)</h2>
+      <canvas id="timelineCanvas" width="960" height="290"></canvas>
+      <div class="legend">
+        <span><i class="dot" style="background:#00f0ff"></i> Max Room High Crest (+Ψ)</span>
+        <span><i class="dot" style="background:#a855f7"></i> Max Room Low Trough (−Ψ)</span>
+        <span><i class="dot" style="background:#10b981"></i> Simultaneous High+Low Ring Juncture Event</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Exact Timestamps Where High &amp; Low Waveforms Collide <span class="val-tag" id="eventCountTag">0 Hits</span></h2>
+      <div class="control-row" style="margin-bottom:10px; gap:8px;">
+        <input type="text" id="filterInput" placeholder="Filter by timestamp (e.g. 01:14) or room coordinate..." />
+        <button class="action-btn secondary" id="stopPreviewBtn" style="flex:0 0 110px;">Stop Audio</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Hit #</th>
+              <th>Exact Timestamp</th>
+              <th>Seconds</th>
+              <th>Room (X, Y)</th>
+              <th>High (+Ψ)</th>
+              <th>Low (−Ψ)</th>
+              <th>Juncture Score</th>
+              <th>Audition</th>
+            </tr>
+          </thead>
+          <tbody id="eventsTableBody">
+            <tr><td colspan="8">Analyze a track to list exact timestamps and room coordinates.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: INDEXEDDB LEADERBOARD -->
+  <section class="tab-panel" id="tab-leaderboard">
+    <div class="card">
+      <h2>IndexedDB Track Grade Comparison Chart</h2>
+      <canvas id="compareCanvas" width="960" height="250"></canvas>
+    </div>
+
+    <div class="card">
+      <h2>Stored MP3 &amp; Track Rankings (`RoomJunctureDB`) <span class="val-tag" id="dbCountTag">0 Tracks</span></h2>
+      <div class="btn-row" style="margin-bottom:12px;">
+        <button class="action-btn secondary" id="exportJsonBtn">Export Leaderboard JSON</button>
+        <button class="action-btn danger" id="clearDbBtn">Clear IndexedDB History</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Rank</th>
+              <th>Track Name</th>
+              <th>Grade</th>
+              <th>Score</th>
+              <th>Duration</th>
+              <th>Room</th>
+              <th>Junctures</th>
+              <th>First Hit</th>
+              <th>Mic Hits</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="leaderboardBody">
+            <tr><td colspan="10">No tracks stored in IndexedDB yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+(function() {
+  const SPEED_OF_SOUND = 343.0; // m/s
+  const DB_NAME = "RoomJunctureDB";
+  const DB_VERSION = 2;
+  const STORE_NAME = "tracks";
+
+  let db = null;
+  let audioCtx = null;
+  let loadedAudioBuffer = null;
+  let loadedTrackName = "";
+  let currentAnalysis = null;
+  let previewSource = null;
+
+  let trackSource = null;
+  let trackPlaying = false;
+  let trackPlayStartCtxTime = 0;
+  let trackPauseOffset = 0;
+
+  let micStream = null;
+  let micSource = null;
+  let micAnalyser = null;
+  let micRafId = null;
+  let micActive = false;
+  let micSweetspotCount = 0;
+  let confirmedMicPoints = [];
+  let prevCrest = 0;
+  let prevTrough = 0;
+
+  function initIndexedDB() {
+    return new Promise((resolve) => {
+      if (!window.indexedDB) {
+        document.getElementById("dbStatus").textContent = "IndexedDB: Unsupported";
+        resolve(null);
+        return;
+      }
+      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = (e) => {
+        const database = e.target.result;
+        if (!database.objectStoreNames.contains(STORE_NAME)) {
+          const store = database.createObjectStore(STORE_NAME, { keyPath: "id", autoIncrement: true });
+          store.createIndex("score", "score", { unique: false });
+          store.createIndex("analyzedAt", "analyzedAt", { unique: false });
+        }
+      };
+      req.onsuccess = (e) => {
+        db = e.target.result;
+        document.getElementById("dbStatus").textContent = "IndexedDB: Ready";
+        refreshLeaderboard();
+        resolve(db);
+      };
+      req.onerror = () => {
+        document.getElementById("dbStatus").textContent = "IndexedDB: Error";
+        resolve(null);
+      };
+    });
+  }
+
+  function saveRecordToDB(record) {
+    return new Promise((resolve, reject) => {
+      if (!db) { resolve(null); return; }
+      const tx = db.transaction(STORE_NAME, "readwrite");
+      const store = tx.objectStore(STORE_NAME);
+      const req = store.add(record);
+      req.onsuccess = () => {
+        refreshLeaderboard();
+        resolve(req.result);
+      };
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  function getAllRecordsFromDB() {
+    return new Promise((resolve) => {
+      if (!db) { resolve([]); return; }
+      const tx = db.transaction(STORE_NAME, "readonly");
+      const store = tx.objectStore(STORE_NAME);
+      const req = store.getAll();
+      req.onsuccess = () => {
+        const list = req.result || [];
+        list.sort((a, b) => b.score - a.score || b.junctureCount - a.junctureCount);
+        resolve(list);
+      };
+      req.onerror = () => resolve([]);
+    });
+  }
+
+  function deleteRecordFromDB(id) {
+    return new Promise((resolve) => {
+      if (!db) { resolve(); return; }
+      const tx = db.transaction(STORE_NAME, "readwrite");
+      tx.objectStore(STORE_NAME).delete(id);
+      tx.oncomplete = () => {
+        refreshLeaderboard();
+        resolve();
+      };
+    });
+  }
+
+  function clearAllDB() {
+    return new Promise((resolve) => {
+      if (!db) { resolve(); return; }
+      const tx = db.transaction(STORE_NAME, "readwrite");
+      tx.objectStore(STORE_NAME).clear();
+      tx.oncomplete = () => {
+        refreshLeaderboard();
+        resolve();
+      };
+    });
+  }
+
+  function createRanduPRNG(seed) {
+    let s = (Math.abs(Math.floor(seed)) % 2147483646) || 1;
+    if (s % 2 === 0) s += 1;
+    return function() {
+      s = Math.imul(65539, s) & 0x7fffffff;
+      return s / 0x80000000;
+    };
+  }
+
+  function formatTimestamp(sec) {
+    const mins = Math.floor(sec / 60);
+    const rem = sec % 60;
+    const wholeSec = Math.floor(rem);
+    const ms = Math.floor((rem - wholeSec) * 1000);
+    return `${String(mins).padStart(2, "0")}:${String(wholeSec).padStart(2, "0")}.${String(ms).padStart(3, "0")}`;
+  }
+
+  function getRoomDimensions() {
+    const val = document.getElementById("roomPreset").value;
+    const [w, h] = val.split("x").map(Number);
+    return { w: w || 12, h: h || 10, label: `${w}m × ${h}m` };
+  }
+
+  async function ensureAudioContext() {
+    if (!audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new Ctx();
+    }
+    if (audioCtx.state === "suspended") {
+      await audioCtx.resume();
+    }
+    return audioCtx;
+  }
+
+  function computeStandingPositionRelativeToComputer(x, y, roomW, roomH) {
+    const stageX = roomW * 0.5;
+    const stageY = 0.2;
+    const dx = x - stageX;
+    const dy = Math.max(0.1, y - stageY);
+    const dist = Math.hypot(dx, dy);
+    const forwardMeters = dy;
+    const lateralMeters = Math.abs(dx);
+    const side = Math.abs(dx) < 0.35 ? "centered directly in front of" : (dx < 0 ? `${lateralMeters.toFixed(1)}m left of` : `${lateralMeters.toFixed(1)}m right of`);
+    return {
+      text: `~${forwardMeters.toFixed(1)}m back & ${side} computer (${dist.toFixed(1)}m straight-line; room approx. ${x.toFixed(1)}m, ${y.toFixed(1)}m)`,
+      shortText: `${forwardMeters.toFixed(1)}m back, ${side} computer`
+    };
+  }
+
+  async function handleAudioFile(file) {
+    if (!file) return;
+    document.getElementById("fileTitle").textContent = file.name;
+    document.getElementById("fileMeta").textContent = `Decoding ${(file.size / (1024 * 1024)).toFixed(2)} MB...`;
+    document.getElementById("analyzeBtn").disabled = true;
+
+    try {
+      const ctx = await ensureAudioContext();
+      const arrayBuf = await file.arrayBuffer();
+      const decoded = await ctx.decodeAudioData(arrayBuf);
+      loadedAudioBuffer = decoded;
+      loadedTrackName = file.name;
+      document.getElementById("fileMeta").textContent =
+        `${decoded.duration.toFixed(2)}s • ${decoded.sampleRate} Hz • ${decoded.numberOfChannels} ch`;
+      document.getElementById("analyzeBtn").disabled = false;
+      document.getElementById("playTrackBtn").disabled = false;
+      await runFullSongRoomAnalysis();
+    } catch (err) {
+      document.getElementById("fileMeta").textContent = "Error decoding audio file. Try MP3/WAV/OGG.";
+    }
+  }
+
+  async function generateAndAnalyzeDemoTrack() {
+    const ctx = await ensureAudioContext();
+    const seed = parseInt(document.getElementById("seedInput").value, 10) || 48271;
+    const rng = createRanduPRNG(seed);
+
+    const sr = 44100;
+    const dur = 24.0;
+    const len = Math.floor(sr * dur);
+    const buf = ctx.createBuffer(1, len, sr);
+    const ch = buf.getChannelData(0);
+
+    const scale = [130.81, 155.56, 174.61, 196.00, 233.08, 261.63, 311.13, 392.00];
+    const bpm = 104;
+    const secPerBeat = 60 / bpm;
+    const totalBeats = Math.floor(dur / secPerBeat);
+
+    for (let b = 0; b < totalBeats; b++) {
+      const start = Math.floor(b * secPerBeat * sr);
+      const kLen = Math.min(len - start, Math.floor(sr * 0.22));
+      for (let k = 0; k < kLen; k++) {
+        const t = k / sr;
+        ch[start + k] += Math.sin(2 * Math.PI * (45 + 95 * Math.exp(-t * 32)) * t) * Math.exp(-t * 15) * 0.55;
+      }
+      const f1 = scale[Math.floor(rng() * scale.length)];
+      const f2 = scale[Math.floor(rng() * scale.length)] * 2;
+      const nLen = Math.min(len - start, Math.floor(sr * 0.85));
+      for (let k = 0; k < nLen; k++) {
+        const t = k / sr;
+        const env = Math.min(1, t / 0.01) * Math.exp(-t * 3.2);
+        ch[start + k] += (0.45 * Math.sin(2 * Math.PI * f1 * t) + 0.32 * Math.cos(2 * Math.PI * f2 * t)) * env;
+      }
+    }
+
+    let peak = 0;
+    for (let i = 0; i < len; i++) peak = Math.max(peak, Math.abs(ch[i]));
+    if (peak > 0) {
+      for (let i = 0; i < len; i++) ch[i] = (ch[i] / peak) * 0.92;
+    }
+
+    loadedAudioBuffer = buf;
+    loadedTrackName = `RubySurge_RANDU_Seed${seed}.wav`;
+    document.getElementById("fileTitle").textContent = loadedTrackName;
+    document.getElementById("fileMeta").textContent = `${dur.toFixed(1)}s • ${sr} Hz • Synthetic RANDU Track`;
+    document.getElementById("analyzeBtn").disabled = false;
+    document.getElementById("playTrackBtn").disabled = false;
+    await runFullSongRoomAnalysis();
+  }
+
+  async function runFullSongRoomAnalysis() {
+    if (!loadedAudioBuffer) return;
+
+    const analyzeBtn = document.getElementById("analyzeBtn");
+    const demoBtn = document.getElementById("demoTrackBtn");
+    analyzeBtn.disabled = true;
+    demoBtn.disabled = true;
+
+    micSweetspotCount = 0;
+    confirmedMicPoints = [];
+    document.getElementById("statMicSweetspots").textContent = "0";
+
+    const room = getRoomDimensions();
+    const seed = parseInt(document.getElementById("seedInput").value, 10) || 48271;
+    const rayCount = parseInt(document.getElementById("rayCountSlider").value, 10);
+    const threshold = parseFloat(document.getElementById("thresholdSlider").value);
+    const rng = createRanduPRNG(seed);
+
+    const sr = loadedAudioBuffer.sampleRate;
+    const totalSamples = loadedAudioBuffer.length;
+    const duration = loadedAudioBuffer.duration;
+    const numCh = loadedAudioBuffer.numberOfChannels;
+    const mono = new Float32Array(totalSamples);
+
+    for (let c = 0; c < numCh; c++) {
+      const data = loadedAudioBuffer.getChannelData(c);
+      for (let i = 0; i < totalSamples; i++) {
+        mono[i] += data[i] / numCh;
+      }
+    }
+
+    let songPeak = 0;
+    for (let i = 0; i < totalSamples; i++) {
+      const a = Math.abs(mono[i]);
+      if (a > songPeak) songPeak = a;
+    }
+    if (songPeak > 0.0001) {
+      const norm = 1.0 / songPeak;
+      for (let i = 0; i < totalSamples; i++) mono[i] *= norm;
+    }
+
+    const stageX = room.w * 0.5;
+    const stageY = 0.2;
+    const rays = [];
+    for (let r = 0; r < rayCount; r++) {
+      const wall = Math.floor(rng() * 4);
+      let wx = 0, wy = 0;
+      if (wall === 0) { wx = rng() * room.w; wy = 0.05; }
+      else if (wall === 1) { wx = room.w - 0.05; wy = rng() * room.h; }
+      else if (wall === 2) { wx = rng() * room.w; wy = room.h - 0.05; }
+      else { wx = 0.05; wy = rng() * room.h; }
+
+      const stageDist = Math.hypot(wx - stageX, wy - stageY);
+      const polarity = (rng() < 0.5) ? 1 : -1;
+      const reflectGain = 0.72 + rng() * 0.22;
+      rays.push({ wx, wy, stageDist, polarity, reflectGain });
+    }
+
+    const cols = 14;
+    const rows = 12;
+    const gridPoints = [];
+    for (let gy = 1; gy < rows; gy++) {
+      for (let gx = 1; gx < cols; gx++) {
+        const x = (gx / cols) * room.w;
+        const y = (gy / rows) * room.h;
+        const frontDist = Math.max(0.4, Math.hypot(x - stageX, y - stageY));
+        const frontDelaySamples = Math.floor((frontDist / SPEED_OF_SOUND) * sr);
+        const frontGain = 1.0 / (1.0 + 0.12 * frontDist);
+
+        const rayPaths = rays.map(ray => {
+          const d = ray.stageDist + Math.max(0.3, Math.hypot(x - ray.wx, y - ray.wy));
+          return {
+            delaySamples: Math.floor((d / SPEED_OF_SOUND) * sr),
+            gain: (ray.reflectGain * ray.polarity) / ((1.0 + 0.10 * d) * Math.sqrt(rayCount * 0.45))
+          };
+        });
+
+        gridPoints.push({
+          x,
+          y,
+          frontDelaySamples,
+          frontGain,
+          rayPaths,
+          hitCount: 0,
+          maxScore: 0
+        });
+      }
+    }
+
+    const frameStepSec = 0.020;
+    const totalFrames = Math.max(1, Math.floor(duration / frameStepSec));
+    const microOffsets = [0, 7, 13, 21, 31, 43, 57, 71, 89, 107, 127, 149];
+
+    const timelineSummary = [];
+    const junctureEvents = [];
+    let lastLoggedSec = -0.25;
+    let globalMaxBalance = 0;
+    let rollingCrest = 0;
+    let rollingTrough = 0;
+
+    const chunkSize = 250;
+    for (let startFrame = 0; startFrame < totalFrames; startFrame += chunkSize) {
+      const endFrame = Math.min(totalFrames, startFrame + chunkSize);
+
+      for (let f = startFrame; f < endFrame; f++) {
+        const timeSec = f * frameStepSec;
+        const baseSample = Math.floor(timeSec * sr);
+
+        let frameBestCrest = 0;
+        let frameBestTrough = 0;
+        let frameBestScore = 0;
+        let frameBestPoint = null;
+
+        for (let gpIdx = 0; gpIdx < gridPoints.length; gpIdx++) {
+          const gp = gridPoints[gpIdx];
+          let posCrest = 0;
+          let negTrough = 0;
+
+          for (let m = 0; m < microOffsets.length; m++) {
+            const sIdx = baseSample + microOffsets[m];
+            const fIdx = sIdx - gp.frontDelaySamples;
+            if (fIdx >= 0 && fIdx < totalSamples) {
+              const wFront = mono[fIdx] * gp.frontGain;
+              if (wFront > 0) posCrest += wFront;
+              else negTrough += Math.abs(wFront);
+            }
+
+            for (let r = 0; r < gp.rayPaths.length; r++) {
+              const rp = gp.rayPaths[r];
+              const rIdx = sIdx - rp.delaySamples;
+              if (rIdx >= 0 && rIdx < totalSamples) {
+                const wRay = mono[rIdx] * rp.gain;
+                if (wRay > 0) posCrest += wRay;
+                else negTrough += Math.abs(wRay);
+              }
+            }
+          }
+
+          posCrest /= microOffsets.length;
+          negTrough /= microOffsets.length;
+
+          const balance = Math.min(posCrest, negTrough);
+          if (posCrest > frameBestCrest) frameBestCrest = posCrest;
+          if (negTrough > frameBestTrough) frameBestTrough = negTrough;
+
+          const noveltyDelta = Math.abs(posCrest - rollingCrest) + Math.abs(negTrough - rollingTrough);
+          const causalWeight = Math.min(1.25, 0.55 + noveltyDelta * 4.5);
+
+          if (posCrest >= threshold && negTrough >= threshold) {
+            const jScore = Math.min(1.0, balance * 2.35 * causalWeight);
+            gp.hitCount++;
+            if (jScore > gp.maxScore) gp.maxScore = jScore;
+
+            if (jScore > frameBestScore) {
+              frameBestScore = jScore;
+              frameBestPoint = { x: gp.x, y: gp.y, posCrest, negTrough, balance, jScore };
+            }
+          }
+        }
+
+        rollingCrest = rollingCrest * 0.92 + frameBestCrest * 0.08;
+        rollingTrough = rollingTrough * 0.92 + frameBestTrough * 0.08;
+
+        const isHit = frameBestPoint !== null;
+        if (f % 2 === 0 || isHit) {
+          timelineSummary.push({
+            t: timeSec,
+            crest: frameBestCrest,
+            trough: frameBestTrough,
+            isHit
+          });
+        }
+
+        if (frameBestPoint) {
+          if (frameBestPoint.balance > globalMaxBalance) {
+            globalMaxBalance = frameBestPoint.balance;
+          }
+          if (timeSec - lastLoggedSec >= 0.25) {
+            lastLoggedSec = timeSec;
+            junctureEvents.push({
+              timestamp: formatTimestamp(timeSec),
+              timeSec,
+              x: frameBestPoint.x,
+              y: frameBestPoint.y,
+              posCrest: frameBestPoint.posCrest,
+              negTrough: frameBestPoint.negTrough,
+              score: frameBestPoint.jScore
+            });
+          }
+        }
+      }
+
+      const pct = Math.round((endFrame / totalFrames) * 100);
+      document.getElementById("scanProgress").style.width = `${pct}%`;
+      document.getElementById("scanPctText").textContent = `${pct}%`;
+      document.getElementById("scanStatusText").textContent = `Scanning RANDU room superposition (${formatTimestamp(endFrame * frameStepSec)})...`;
+      await new Promise(r => setTimeout(r, 0));
+    }
+
+    const activePoints = gridPoints.filter(gp => gp.hitCount > 0).length;
+    const coveragePct = (activePoints / gridPoints.length) * 100;
+    const densityPerMin = junctureEvents.length / Math.max(0.1, duration / 60);
+
+    let numericScore = 0;
+    if (junctureEvents.length > 0) {
+      const existencePts = 25;
+      const densityPts = Math.min(30, densityPerMin * 0.9);
+      const balancePts = Math.min(25, globalMaxBalance * 55);
+      const coveragePts = Math.min(20, coveragePct * 0.25);
+      numericScore = Math.round(Math.min(100, existencePts + densityPts + balancePts + coveragePts));
+    }
+
+    let letterGrade = "F";
+    if (numericScore >= 90) letterGrade = "S";
+    else if (numericScore >= 80) letterGrade = "A";
+    else if (numericScore >= 68) letterGrade = "B";
+    else if (numericScore >= 52) letterGrade = "C";
+    else if (numericScore >= 30) letterGrade = "D";
+
+    const firstHitText = junctureEvents.length > 0 ? junctureEvents[0].timestamp : "None";
+    const bestEvt = junctureEvents.length > 0
+      ? junctureEvents.reduce((a, b) => (b.score > a.score ? b : a), junctureEvents[0])
+      : null;
+
+    if (bestEvt) {
+      const posGuide = computeStandingPositionRelativeToComputer(bestEvt.x, bestEvt.y, room.w, room.h);
+      document.getElementById("standGuidanceText").textContent =
+        `${posGuide.text} (peak juncture @ ${bestEvt.timestamp}).`;
+    } else {
+      document.getElementById("standGuidanceText").textContent =
+        `No simulated juncture hit above ±${threshold.toFixed(2)} in ${room.label}; try lowering threshold or testing another track.`;
+    }
+
+    currentAnalysis = {
+      trackName: loadedTrackName,
+      duration,
+      sampleRate: sr,
+      roomLabel: room.label,
+      roomW: room.w,
+      roomH: room.h,
+      prngType: "randu",
+      seed,
+      rayCount,
+      threshold,
+      score: numericScore,
+      grade: letterGrade,
+      junctureCount: junctureEvents.length,
+      firstHit: firstHitText,
+      peakBalance: globalMaxBalance,
+      coveragePct,
+      rays,
+      gridPoints,
+      timelineSummary,
+      junctureEvents,
+      analyzedAt: new Date().toISOString()
+    };
+
+    await saveRecordToDB({
+      trackName: currentAnalysis.trackName,
+      duration: currentAnalysis.duration,
+      sampleRate: currentAnalysis.sampleRate,
+      roomLabel: currentAnalysis.roomLabel,
+      prngType: "randu",
+      seed: currentAnalysis.seed,
+      score: currentAnalysis.score,
+      grade: currentAnalysis.grade,
+      junctureCount: currentAnalysis.junctureCount,
+      firstHit: currentAnalysis.firstHit,
+      peakBalance: currentAnalysis.peakBalance,
+      coveragePct: currentAnalysis.coveragePct,
+      micSweetspotCount: 0,
+      topTimestamps: currentAnalysis.junctureEvents.slice(0, 20),
+      analyzedAt: currentAnalysis.analyzedAt
+    });
+
+    renderAnalysisResults(currentAnalysis);
+    analyzeBtn.disabled = false;
+    demoBtn.disabled = false;
+    document.getElementById("scanStatusText").textContent = "Full-song RANDU scan complete & stored in IndexedDB.";
+  }
+
+  async function togglePlayTrack() {
+    if (!loadedAudioBuffer) return;
+    const ctx = await ensureAudioContext();
+
+    if (trackPlaying) {
+      trackPauseOffset = Math.min(loadedAudioBuffer.duration, ctx.currentTime - trackPlayStartCtxTime);
+      if (trackSource) {
+        try { trackSource.stop(); } catch (e) {}
+        trackSource = null;
+      }
+      trackPlaying = false;
+      document.getElementById("playTrackBtn").innerHTML = "&#9654; Resume Track";
+      document.getElementById("liveStatusText").textContent = `Paused @ ${formatTimestamp(trackPauseOffset)}`;
+      return;
+    }
+
+    if (trackSource) {
+      try { trackSource.stop(); } catch (e) {}
+    }
+
+    const src = ctx.createBufferSource();
+    src.buffer = loadedAudioBuffer;
+    src.connect(ctx.destination);
+    src.start(0, trackPauseOffset);
+    trackSource = src;
+    trackPlaying = true;
+    trackPlayStartCtxTime = ctx.currentTime - trackPauseOffset;
+    document.getElementById("playTrackBtn").innerHTML = "&#10074;&#10074; Pause Track";
+    document.getElementById("liveStatusText").textContent = `Playing "${loadedTrackName}"`;
+
+    src.onended = () => {
+      if (trackPlaying && (ctx.currentTime - trackPlayStartCtxTime) >= loadedAudioBuffer.duration - 0.15) {
+        trackPlaying = false;
+        trackPauseOffset = 0;
+        document.getElementById("playTrackBtn").innerHTML = "&#9654; Play Track";
+        document.getElementById("liveStatusText").textContent = "Playback finished";
+      }
+    };
+  }
+
+  async function enableMicAndConfirmSweetspot() {
+    if (micActive) {
+      stopMic();
+      return;
+    }
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      document.getElementById("liveStatusText").textContent = "Microphone API unavailable in this browser context.";
+      return;
+    }
+
+    try {
+      const ctx = await ensureAudioContext();
+      micStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      micSource = ctx.createMediaStreamSource(micStream);
+      micAnalyser = ctx.createAnalyser();
+      micAnalyser.fftSize = 2048;
+      micAnalyser.smoothingTimeConstant = 0.25;
+      micSource.connect(micAnalyser);
+
+      micActive = true;
+      document.getElementById("micConfirmBtn").textContent = "Stop Mic Confirmation";
+      document.getElementById("liveStatusText").textContent = "Mic active — listening for counter-phase sweetspot criteria...";
+
+      const timeBuf = new Float32Array(micAnalyser.fftSize);
+      const threshold = parseFloat(document.getElementById("thresholdSlider").value);
+      let lastSweetspotMs = 0;
+
+      function pollMic() {
+        if (!micActive || !micAnalyser) return;
+        micAnalyser.getFloatTimeDomainData(timeBuf);
+
+        let posSum = 0, posCount = 0;
+        let negSum = 0, negCount = 0;
+        for (let i = 0; i < timeBuf.length; i++) {
+          const v = timeBuf[i];
+          if (v > 0) { posSum += v; posCount++; }
+          else if (v < 0) { negSum += Math.abs(v); negCount++; }
+        }
+
+        const crest = posCount > 0 ? Math.min(1.5, (posSum / posCount) * 6.5) : 0;
+        const trough = negCount > 0 ? Math.min(1.5, (negSum / negCount) * 6.5) : 0;
+        const novelty = Math.abs(crest - prevCrest) + Math.abs(trough - prevTrough);
+        prevCrest = crest;
+        prevTrough = trough;
+
+        document.getElementById("micTelemetryText").textContent =
+          `+${crest.toFixed(3)} / −${trough.toFixed(3)} (novelty ${novelty.toFixed(3)})`;
+
+        const now = performance.now();
+        const criteriaMet = (crest >= threshold * 0.85) && (trough >= threshold * 0.85) && (novelty >= 0.035);
+
+        if (criteriaMet && (now - lastSweetspotMs > 600)) {
+          lastSweetspotMs = now;
+          micSweetspotCount++;
+          document.getElementById("statMicSweetspots").textContent = String(micSweetspotCount);
+
+          const room = getRoomDimensions();
+          const currentSec = trackPlaying && audioCtx
+            ? Math.max(0, audioCtx.currentTime - trackPlayStartCtxTime)
+            : 0;
+
+          let estX = room.w * 0.5;
+          let estY = room.h * 0.55;
+          if (currentAnalysis && currentAnalysis.junctureEvents.length > 0) {
+            let bestEvt = currentAnalysis.junctureEvents[0];
+            let bestDiff = Math.abs(bestEvt.timeSec - currentSec);
+            for (const ev of currentAnalysis.junctureEvents) {
+              const d = Math.abs(ev.timeSec - currentSec);
+              if (d < bestDiff) { bestDiff = d; bestEvt = ev; }
+            }
+            estX = bestEvt.x;
+            estY = bestEvt.y;
+          }
+
+          confirmedMicPoints.push({ x: estX, y: estY, timeSec: currentSec, crest, trough });
+          const guide = computeStandingPositionRelativeToComputer(estX, estY, room.w, room.h);
+          const box = document.getElementById("micLiveBox");
+          box.classList.add("sweetspot-alert");
+          document.getElementById("liveStatusText").textContent =
+            `CNS body shudder sweetspot confirmed @ ${formatTimestamp(currentSec)} (#${micSweetspotCount})`;
+          document.getElementById("standGuidanceText").textContent =
+            `Approximate spot relative to computer: ${guide.text}`;
+
+          if (currentAnalysis) drawRoomHeatmap(currentAnalysis);
+        } else if (now - lastSweetspotMs > 1100) {
+          document.getElementById("micLiveBox").classList.remove("sweetspot-alert");
+        }
+
+        micRafId = requestAnimationFrame(pollMic);
+      }
+
+      micRafId = requestAnimationFrame(pollMic);
+    } catch (err) {
+      document.getElementById("liveStatusText").textContent =
+        `Mic permission denied or unavailable (${err.message || "check browser permissions"}).`;
+    }
+  }
+
+  function stopMic() {
+    micActive = false;
+    if (micRafId) cancelAnimationFrame(micRafId);
+    if (micSource) {
+      try { micSource.disconnect(); } catch (e) {}
+      micSource = null;
+    }
+    if (micStream) {
+      micStream.getTracks().forEach(t => t.stop());
+      micStream = null;
+    }
+    document.getElementById("micConfirmBtn").textContent = "Enable Mic & Confirm Sweetspot";
+    document.getElementById("micLiveBox").classList.remove("sweetspot-alert");
+  }
+
+  function stopAllAudioAndMic() {
+    if (trackSource) {
+      try { trackSource.stop(); } catch (e) {}
+      trackSource = null;
+    }
+    trackPlaying = false;
+    trackPauseOffset = 0;
+    document.getElementById("playTrackBtn").innerHTML = "&#9654; Play Track";
+
+    if (previewSource) {
+      try { previewSource.stop(); } catch (e) {}
+      previewSource = null;
+    }
+    stopMic();
+    document.getElementById("liveStatusText").textContent = "Stopped";
+  }
+
+  function renderAnalysisResults(data) {
+    const badge = document.getElementById("gradeBadge");
+    badge.className = `grade-badge grade-${data.grade}`;
+    badge.innerHTML = `${data.grade}<span>${data.score} / 100</span>`;
+
+    document.getElementById("saveDbBtn").disabled = false;
+    document.getElementById("saveDbBtn").textContent = "Stored in IndexedDB ✓";
+
+    if (data.junctureCount > 0) {
+      document.getElementById("verdictTitle").textContent =
+        `YES — ${data.junctureCount} RANDU Counter-Phase Ring Junctures Detected in ${data.roomLabel}`;
+      document.getElementById("verdictDesc").textContent =
+        `First simultaneous High (+Ψ) and Low (−Ψ) collision occurs at ${data.firstHit}, spanning ${data.coveragePct.toFixed(1)}% of the room.`;
+    } else {
+      document.getElementById("verdictTitle").textContent =
+        `NO — Zero Simultaneous High/Low Junctures at Threshold ±${data.threshold.toFixed(2)}`;
+      document.getElementById("verdictDesc").textContent =
+        `This track never achieved simultaneous high crest and deep trough superposition in ${data.roomLabel}. Try lowering the ±Ψ threshold or testing another room geometry.`;
+    }
+
+    document.getElementById("statJunctures").textContent = data.junctureCount;
+    document.getElementById("statFirstHit").textContent = data.firstHit;
+    document.getElementById("statPeakBalance").textContent = `±${data.peakBalance.toFixed(3)}`;
+
+    drawRoomHeatmap(data);
+    drawSongTimeline(data);
+    renderEventsTable(data.junctureEvents);
+  }
+
+  function drawRoomHeatmap(data) {
+    const canvas = document.getElementById("roomHeatmapCanvas");
+    const ctx = canvas.getContext("2d");
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    ctx.strokeStyle = "rgba(30, 41, 59, 0.55)";
+    ctx.lineWidth = 1;
+    for (let x = 1; x < data.roomW; x++) {
+      const px = (x / data.roomW) * w;
+      ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, h); ctx.stroke();
+    }
+    for (let y = 1; y < data.roomH; y++) {
+      const py = (y / data.roomH) * h;
+      ctx.beginPath(); ctx.moveTo(0, py); ctx.lineTo(w, py); ctx.stroke();
+    }
+
+    const sx = w * 0.5;
+    ctx.fillStyle = "#00f0ff";
+    ctx.fillRect(sx - 85, 2, 170, 9);
+    ctx.font = "11px monospace";
+    ctx.fillText(`COMPUTER / STAGE (${data.roomLabel})`, sx - 82, 24);
+
+    data.rays.forEach(ray => {
+      const rx = (ray.wx / data.roomW) * w;
+      const ry = (ray.wy / data.roomH) * h;
+      ctx.fillStyle = "#a855f7";
+      ctx.beginPath();
+      ctx.arc(rx, ry, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    data.gridPoints.forEach(gp => {
+      if (gp.hitCount <= 0) return;
+      const px = (gp.x / data.roomW) * w;
+      const py = (gp.y / data.roomH) * h;
+      const r = 6 + gp.maxScore * 14;
+
+      ctx.fillStyle = `rgba(16, 185, 129, ${0.18 + gp.maxScore * 0.35})`;
+      ctx.beginPath();
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "#10b981";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    });
+
+    confirmedMicPoints.forEach((pt, idx) => {
+      const px = (pt.x / data.roomW) * w;
+      const py = (pt.y / data.roomH) * h;
+      ctx.fillStyle = "#f59e0b";
+      ctx.beginPath();
+      ctx.arc(px, py, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = "#fef3c7";
+      ctx.font = "bold 10px monospace";
+      ctx.fillText(`MIC #${idx + 1}`, px + 9, py + 3);
+    });
+  }
+
+  function drawSongTimeline(data) {
+    const canvas = document.getElementById("timelineCanvas");
+    const ctx = canvas.getContext("2d");
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    const midY = h * 0.5;
+    const scaleY = h * 0.42;
+
+    ctx.strokeStyle = "rgba(100, 116, 139, 0.45)";
+    ctx.beginPath(); ctx.moveTo(0, midY); ctx.lineTo(w, midY); ctx.stroke();
+
+    const pts = data.timelineSummary;
+    if (!pts || pts.length === 0) return;
+
+    ctx.strokeStyle = "#00f0ff";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    pts.forEach((p, i) => {
+      const x = (p.t / data.duration) * w;
+      const y = midY - Math.min(1, p.crest) * scaleY;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+
+    ctx.strokeStyle = "#a855f7";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    pts.forEach((p, i) => {
+      const x = (p.t / data.duration) * w;
+      const y = midY + Math.min(1, p.trough) * scaleY;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+
+    ctx.fillStyle = "#10b981";
+    data.junctureEvents.forEach(ev => {
+      const x = (ev.timeSec / data.duration) * w;
+      ctx.beginPath();
+      ctx.arc(x, midY, 4, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  function renderEventsTable(events) {
+    const query = (document.getElementById("filterInput").value || "").toLowerCase().trim();
+    const filtered = events.filter(ev => {
+      if (!query) return true;
+      const coord = `${ev.x.toFixed(1)}, ${ev.y.toFixed(1)}`;
+      return ev.timestamp.toLowerCase().includes(query) || coord.includes(query);
+    });
+
+    document.getElementById("eventCountTag").textContent = `${filtered.length} Hits`;
+    const tbody = document.getElementById("eventsTableBody");
+    if (filtered.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="8">No counter-phase Ring juncture timestamps match this filter.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = filtered.slice(0, 250).map((ev, idx) => `
+      <tr>
+        <td>#${idx + 1}</td>
+        <td><span class="pill pill-emerald">${ev.timestamp}</span></td>
+        <td>${ev.timeSec.toFixed(3)}s</td>
+        <td>(${ev.x.toFixed(1)}m, ${ev.y.toFixed(1)}m)</td>
+        <td>+${ev.posCrest.toFixed(3)}</td>
+        <td>−${ev.negTrough.toFixed(3)}</td>
+        <td>${(ev.score * 100).toFixed(1)}%</td>
+        <td><button class="mini-btn" data-audition="${ev.timeSec}">&#9654; 3s Snippet</button></td>
+      </tr>
+    `).join("");
+
+    tbody.querySelectorAll("button[data-audition]").forEach(btn => {
+      btn.addEventListener("click", () => auditionTimestamp(parseFloat(btn.dataset.audition)));
+    });
+  }
+
+  async function auditionTimestamp(timeSec) {
+    if (!loadedAudioBuffer) return;
+    const ctx = await ensureAudioContext();
+    if (previewSource) {
+      try { previewSource.stop(); } catch (e) {}
+    }
+    const start = Math.max(0, timeSec - 0.5);
+    const dur = Math.min(3.0, loadedAudioBuffer.duration - start);
+    const src = ctx.createBufferSource();
+    src.buffer = loadedAudioBuffer;
+    src.connect(ctx.destination);
+    src.start(0, start, dur);
+    previewSource = src;
+  }
+
+  async function refreshLeaderboard() {
+    const tracks = await getAllRecordsFromDB();
+    document.getElementById("dbCountTag").textContent = `${tracks.length} Stored Tracks`;
+    drawComparisonChart(tracks);
+
+    const tbody = document.getElementById("leaderboardBody");
+    if (tracks.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="10">No tracks stored in IndexedDB yet. Analyze an MP3 or synthetic RANDU track first.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = tracks.map((tr, i) => `
+      <tr>
+        <td>#${i + 1}</td>
+        <td><strong>${escapeHtml(tr.trackName)}</strong></td>
+        <td><span class="pill ${tr.score >= 68 ? 'pill-emerald' : 'pill-purple'}">${tr.grade}</span></td>
+        <td>${tr.score} / 100</td>
+        <td>${tr.duration.toFixed(1)}s</td>
+        <td>${tr.roomLabel}</td>
+        <td>${tr.junctureCount}</td>
+        <td>${tr.firstHit}</td>
+        <td>${tr.micSweetspotCount || 0}</td>
+        <td>
+          <button class="mini-btn del" data-del="${tr.id}">Delete</button>
+        </td>
+      </tr>
+    `).join("");
+
+    tbody.querySelectorAll("button[data-del]").forEach(btn => {
+      btn.addEventListener("click", () => deleteRecordFromDB(Number(btn.dataset.del)));
+    });
+  }
+
+  function drawComparisonChart(tracks) {
+    const canvas = document.getElementById("compareCanvas");
+    const ctx = canvas.getContext("2d");
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    if (tracks.length === 0) {
+      ctx.fillStyle = "#64748b";
+      ctx.font = "13px monospace";
+      ctx.fillText("IndexedDB Leaderboard Empty — Analyze MP3s to Compare Room Juncture Grades", 24, h / 2);
+      return;
+    }
+
+    const top = tracks.slice(0, 10);
+    const padL = 45, padR = 20, padT = 24, padB = 46;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+    const barW = Math.min(54, (plotW / top.length) * 0.65);
+
+    ctx.strokeStyle = "rgba(30, 41, 59, 0.7)";
+    ctx.beginPath();
+    ctx.moveTo(padL, padT + plotH);
+    ctx.lineTo(w - padR, padT + plotH);
+    ctx.stroke();
+
+    top.forEach((tr, idx) => {
+      const slotW = plotW / top.length;
+      const cx = padL + slotW * idx + slotW * 0.5;
+      const barH = (tr.score / 100) * plotH;
+      const y = padT + plotH - barH;
+
+      ctx.fillStyle = tr.score >= 80 ? "#10b981" : (tr.score >= 52 ? "#00f0ff" : "#a855f7");
+      ctx.fillRect(cx - barW * 0.5, y, barW, barH);
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 11px monospace";
+      ctx.fillText(`${tr.grade} (${tr.score})`, cx - 22, y - 6);
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "10px monospace";
+      const shortName = tr.trackName.length > 12 ? tr.trackName.slice(0, 11) + "…" : tr.trackName;
+      ctx.fillText(shortName, cx - 28, padT + plotH + 16);
+    });
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, s => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[s]));
+  }
+
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+      if (currentAnalysis) {
+        drawRoomHeatmap(currentAnalysis);
+        drawSongTimeline(currentAnalysis);
+      }
+      refreshLeaderboard();
+    });
+  });
+
+  const dropzone = document.getElementById("dropzone");
+  const fileInput = document.getElementById("audioFileInput");
+  dropzone.addEventListener("click", () => fileInput.click());
+  fileInput.addEventListener("change", e => handleAudioFile(e.target.files[0]));
+
+  dropzone.addEventListener("dragover", e => {
+    e.preventDefault();
+    dropzone.classList.add("dragover");
+  });
+  dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+  dropzone.addEventListener("drop", e => {
+    e.preventDefault();
+    dropzone.classList.remove("dragover");
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      handleAudioFile(e.dataTransfer.files[0]);
+    }
+  });
+
+  document.getElementById("rayCountSlider").addEventListener("input", e => {
+    document.getElementById("rayCountVal").textContent = `${e.target.value} Rays`;
+  });
+  document.getElementById("thresholdSlider").addEventListener("input", e => {
+    document.getElementById("thresholdVal").textContent = parseFloat(e.target.value).toFixed(2);
+  });
+
+  document.getElementById("analyzeBtn").addEventListener("click", runFullSongRoomAnalysis);
+  document.getElementById("demoTrackBtn").addEventListener("click", generateAndAnalyzeDemoTrack);
+  document.getElementById("playTrackBtn").addEventListener("click", async () => {
+    await togglePlayTrack();
+    if (trackPlaying) {
+      startRealtimeLoop();
+    } else {
+      const dur = currentAnalysis ? currentAnalysis.duration : (loadedAudioBuffer ? loadedAudioBuffer.duration : 0);
+      drawRealtimeTimeline(currentAnalysis, trackPauseOffset, dur);
+    }
+  });
+  document.getElementById("micConfirmBtn").addEventListener("click", enableMicAndConfirmSweetspot);
+  document.getElementById("stopAllBtn").addEventListener("click", () => {
+    stopAllAudioAndMic();
+    if (rtRafId) { cancelAnimationFrame(rtRafId); rtRafId = null; }
+    const dur = currentAnalysis ? currentAnalysis.duration : (loadedAudioBuffer ? loadedAudioBuffer.duration : 0);
+    drawRealtimeTimeline(currentAnalysis, 0, dur);
+  });
+
+  document.getElementById("filterInput").addEventListener("input", () => {
+    if (currentAnalysis) renderEventsTable(currentAnalysis.junctureEvents);
+  });
+  document.getElementById("stopPreviewBtn").addEventListener("click", () => {
+    if (previewSource) {
+      try { previewSource.stop(); } catch (e) {}
+    }
+  });
+
+  document.getElementById("clearDbBtn").addEventListener("click", () => clearAllDB());
+  document.getElementById("exportJsonBtn").addEventListener("click", async () => {
+    const records = await getAllRecordsFromDB();
+    const blob = new Blob([JSON.stringify(records, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "rubysurge_leaderboard.json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
+  let rtRafId = null;
+
+  function drawRealtimeTimeline(data, currentSec, fallbackDuration) {
+    const canvas = document.getElementById("rtTimelineCanvas");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    const midY = h * 0.5;
+    const scaleY = h * 0.40;
+    const totalDur = (data && data.duration > 0) ? data.duration : (fallbackDuration || 0);
+
+    ctx.strokeStyle = "rgba(100, 116, 139, 0.4)";
+    ctx.beginPath(); ctx.moveTo(0, midY); ctx.lineTo(w, midY); ctx.stroke();
+
+    if (!totalDur) {
+      document.getElementById("rtPlayheadLabel").textContent = formatTimestamp(currentSec || 0);
+      ctx.fillStyle = "#64748b";
+      ctx.font = "12px monospace";
+      ctx.fillText("Load or generate a track to view the realtime juncture timeline during playback.", 16, midY + 4);
+      return;
+    }
+
+    if (data && data.timelineSummary && data.timelineSummary.length > 0) {
+      const pts = data.timelineSummary;
+      ctx.strokeStyle = "#00f0ff";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      pts.forEach((p, i) => {
+        const x = (p.t / totalDur) * w;
+        const y = midY - Math.min(1, p.crest) * scaleY;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      ctx.strokeStyle = "#a855f7";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      pts.forEach((p, i) => {
+        const x = (p.t / totalDur) * w;
+        const y = midY + Math.min(1, p.trough) * scaleY;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      ctx.fillStyle = "#10b981";
+      data.junctureEvents.forEach(ev => {
+        const x = (ev.timeSec / totalDur) * w;
+        ctx.beginPath();
+        ctx.arc(x, midY, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    } else {
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "11px monospace";
+      ctx.fillText("Live playhead active — run Analyze for +Ψ / −Ψ wave curves & juncture markers", 14, 18);
+    }
+
+    const clampedSec = Math.max(0, Math.min(totalDur, currentSec || 0));
+    const px = (clampedSec / totalDur) * w;
+    document.getElementById("rtPlayheadLabel").textContent = formatTimestamp(clampedSec);
+
+    ctx.strokeStyle = "#f59e0b";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(px, 4);
+    ctx.lineTo(px, h - 4);
+    ctx.stroke();
+
+    if (data && data.junctureEvents) {
+      const activeHit = data.junctureEvents.find(ev => Math.abs(ev.timeSec - clampedSec) <= 0.35);
+      if (activeHit) {
+        ctx.fillStyle = "#f59e0b";
+        ctx.beginPath();
+        ctx.arc(px, midY, 6, 0, Math.PI * 2);
+        ctx.fill();
+        document.getElementById("liveStatusText").textContent =
+          `Juncture @ ${activeHit.timestamp} — (${activeHit.x.toFixed(1)}m, ${activeHit.y.toFixed(1)}m) score ${(activeHit.score * 100).toFixed(0)}%`;
+      }
+    }
+  }
+
+  function startRealtimeLoop() {
+    if (rtRafId) cancelAnimationFrame(rtRafId);
+    function tick() {
+      const curSec = trackPlaying && audioCtx
+        ? Math.max(0, audioCtx.currentTime - trackPlayStartCtxTime)
+        : trackPauseOffset;
+      const dur = currentAnalysis ? currentAnalysis.duration : (loadedAudioBuffer ? loadedAudioBuffer.duration : 0);
+      drawRealtimeTimeline(currentAnalysis, curSec, dur);
+      if (trackPlaying) {
+        rtRafId = requestAnimationFrame(tick);
+      } else {
+        rtRafId = null;
+      }
+    }
+    rtRafId = requestAnimationFrame(tick);
+  }
+
+  const origRenderResults = renderAnalysisResults;
+  renderAnalysisResults = function(data) {
+    origRenderResults(data);
+    drawRealtimeTimeline(data, trackPauseOffset, data.duration);
+  };
+
+  initIndexedDB();
+})();
+</script>
+</body>
+</html>

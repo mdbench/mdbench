@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RubyAir v2 — Physics-Grounded Ground-to-Aerostat FSO / E-Band &amp; Acousto-Optic Link Budget Simulator</title>
+  <style>
+    :root {
+      --bg: #07090d;
+      --surface: #0e131c;
+      --surface-2: #141b27;
+      --border: #1e293b;
+      --text: #e6edf7;
+      --muted: #93a4bc;
+      --cyan: #00e5ff;
+      --purple: #a855f7;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --flame: #ff6b2b;
+      --rose: #f43f5e;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.5;
+      padding: 0.85rem;
+      padding-bottom: 3rem;
+    }
+
+    .shell {
+      max-width: 1380px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.95rem;
+    }
+
+    header {
+      background: linear-gradient(135deg, rgba(14, 19, 28, 0.96), rgba(20, 27, 39, 0.96));
+      border: 1px solid var(--border);
+      border-radius: 0.85rem;
+      padding: 1rem 1.2rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+    }
+
+    h1 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      background: linear-gradient(90deg, var(--cyan), var(--purple));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      font-family: var(--mono);
+      font-size: 0.73rem;
+    }
+
+    .pill {
+      background: #06080c;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 0.3rem 0.7rem;
+      color: var(--cyan);
+    }
+
+    .tabs {
+      display: flex;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+      padding: 0.35rem;
+    }
+
+    .tab-btn {
+      flex: 1 1 200px;
+      padding: 0.55rem 0.9rem;
+      border-radius: 0.55rem;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn.active {
+      background: linear-gradient(135deg, rgba(0, 229, 255, 0.16), rgba(168, 85, 247, 0.2));
+      border-color: var(--cyan);
+      color: #fff;
+    }
+
+    .panel-section {
+      display: none;
+      flex-direction: column;
+      gap: 0.95rem;
+    }
+
+    .panel-section.active {
+      display: flex;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0.85rem;
+      padding: 1rem 1.1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      padding-bottom: 0.55rem;
+      border-bottom: 1px solid rgba(30, 41, 59, 0.85);
+    }
+
+    .card-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 0.8rem;
+      align-items: end;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+
+    .field label {
+      font-size: 0.69rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+
+    input[type="number"], input[type="range"], select {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 0.5rem;
+      padding: 0.45rem 0.65rem;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+    }
+
+    input[type="range"] {
+      padding: 0.2rem 0;
+      accent-color: var(--cyan);
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+
+    button.btn {
+      padding: 0.48rem 0.85rem;
+      border-radius: 0.5rem;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    button.btn:hover {
+      border-color: var(--cyan);
+      color: #fff;
+    }
+
+    button.btn.primary {
+      background: linear-gradient(135deg, rgba(0, 229, 255, 0.2), rgba(168, 85, 247, 0.24));
+      border-color: var(--cyan);
+      color: #fff;
+    }
+
+    .dual-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 0.9rem;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      background: #05070b;
+      border: 1px solid var(--border);
+      border-radius: 0.65rem;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      touch-action: none;
+    }
+
+    .hud {
+      position: absolute;
+      top: 0.55rem;
+      left: 0.65rem;
+      right: 0.65rem;
+      display: flex;
+      justify-content: space-between;
+      pointer-events: none;
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      color: var(--muted);
+    }
+
+    .hud-bottom {
+      position: absolute;
+      bottom: 0.5rem;
+      left: 0.65rem;
+      right: 0.65rem;
+      display: flex;
+      justify-content: space-between;
+      pointer-events: none;
+      font-family: var(--mono);
+      font-size: 0.66rem;
+      color: var(--muted);
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 0.65rem;
+      font-family: var(--mono);
+    }
+
+    .metric {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 0.6rem;
+      padding: 0.65rem 0.75rem;
+    }
+
+    .metric .lbl {
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .metric .val {
+      font-size: 0.98rem;
+      font-weight: 700;
+      margin-top: 0.15rem;
+    }
+
+    .metric .sub {
+      font-size: 0.66rem;
+      color: var(--muted);
+      margin-top: 0.12rem;
+    }
+
+    .cyan { color: var(--cyan); }
+    .purple { color: var(--purple); }
+    .emerald { color: var(--emerald); }
+    .amber { color: var(--amber); }
+    .flame { color: var(--flame); }
+    .rose { color: var(--rose); }
+
+    .formula-banner {
+      background: var(--surface-2);
+      border: 1px solid rgba(0, 229, 255, 0.3);
+      border-radius: 0.65rem;
+      padding: 0.75rem 1rem;
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      color: var(--text);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.6rem;
+    }
+
+    .budget-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+    }
+
+    .budget-table th, .budget-table td {
+      text-align: left;
+      padding: 0.55rem 0.7rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .budget-table th {
+      color: var(--muted);
+      font-size: 0.68rem;
+      text-transform: uppercase;
+    }
+
+    .thesis-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 0.85rem;
+    }
+
+    .thesis-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 0.65rem;
+      padding: 0.95rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    .thesis-card h3 {
+      font-size: 0.88rem;
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .thesis-card p {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <div class="brand-row">
+        <svg width="36" height="36" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <defs>
+            <linearGradient id="beamGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#00e5ff"></stop>
+              <stop offset="100%" stop-color="#a855f7"></stop>
+            </linearGradient>
+          </defs>
+          <ellipse cx="44" cy="18" rx="14" ry="8" fill="#131c2b" stroke="#00e5ff" stroke-width="2"></ellipse>
+          <line x1="12" y1="54" x2="42" y2="21" stroke="url(#beamGrad)" stroke-width="3.2" stroke-linecap="round"></line>
+          <circle cx="12" cy="54" r="4" fill="#10b981"></circle>
+          <path d="M18 42 Q26 38 30 46" fill="none" stroke="#10b981" stroke-width="1.8" stroke-dasharray="2 2"></path>
+        </svg>
+        <div>
+          <h1>RubyAir v2 — Physics-Grounded Ground-to-Aerostat FSO / E-Band &amp; Acousto-Optic Simulator</h1>
+          <p class="subtitle">Hufnagel-Valley Cₙ² Turbulence · Rytov Scintillation · TeO₂ Acousto-Optic Beam Steering · Ultrasonic Boundary-Layer Sheath · Shannon-Hartley Capacity</p>
+        </div>
+      </div>
+      <div class="pill-row">
+        <span class="pill" id="altPill">Slant Range: 3.19 km (θ_el = 70.1°)</span>
+        <span class="pill" style="color:var(--emerald);" id="ratePill">Shannon Cap: 38.4 Gbps · BER &lt; 10⁻¹²</span>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="link-tab" type="button">01 Slant-Path Link &amp; Acousto-Optic Stabilization</button>
+      <button class="tab-btn" data-tab="budget-tab" type="button">02 Exact Link Budget (dBm), Rytov Variance &amp; Capacity</button>
+      <button class="tab-btn" data-tab="arch-tab" type="button">03 Real Physical Equations &amp; Hardware Limits</button>
+    </nav>
+
+    <section class="panel-section active" id="link-tab">
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">Atmospheric, Optical/RF &amp; Acousto-Optic Control Parameters</div>
+          <div class="btn-row">
+            <button class="btn primary" id="gustBtn" type="button">↻ New Von Kármán Turbulence &amp; Gust Seed</button>
+            <button class="btn" id="toggleAnimBtn" type="button">❚❚ Pause Live Link</button>
+          </div>
+        </div>
+
+        <div class="controls">
+          <div class="field">
+            <label for="altSlider">Aerostat Altitude h (km) [0.5–20.0 km]</label>
+            <input type="range" id="altSlider" min="0.5" max="20.0" step="0.5" value="3.0" />
+          </div>
+          <div class="field">
+            <label for="horizSlider">Ground Horizontal Offset (km) [0.2–25.0 km]</label>
+            <input type="range" id="horizSlider" min="0.2" max="25.0" step="0.2" value="1.1" />
+          </div>
+          <div class="field">
+            <label for="windSlider">High-Altitude Wind v_rms (m/s) [3–35 m/s]</label>
+            <input type="range" id="windSlider" min="3" max="35" step="1" value="16" />
+          </div>
+          <div class="field">
+            <label for="cn2Select">Ground Turbulence Cₙ²(0) (m⁻²/³)</label>
+            <select id="cn2Select">
+              <option value="1e-15">Weak / Night (1.0 × 10⁻¹⁵ m⁻²/³)</option>
+              <option value="1.7e-14" selected>Moderate / Standard HV-5/7 (1.7 × 10⁻¹⁴ m⁻²/³)</option>
+              <option value="1e-13">Strong / Midday Desert (1.0 × 10⁻¹³ m⁻²/³)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="aodBwSlider">TeO₂ AOD + FSM Loop Bandwidth (Hz) [50–5000 Hz]</label>
+            <input type="range" id="aodBwSlider" min="50" max="5000" step="50" value="2500" />
+          </div>
+          <div class="field">
+            <label for="sheathSlider">Ultrasonic Aperture Curtain Power (W/cm²) [0–2.5]</label>
+            <input type="range" id="sheathSlider" min="0" max="2.5" step="0.1" value="1.6" />
+          </div>
+          <div class="field">
+            <label for="weatherSelect">Tropospheric Weather / Visibility</label>
+            <select id="weatherSelect">
+              <option value="clear" selected>Clear Air (V = 23 km, Kim/Kruse 0.44 dB/km)</option>
+              <option value="haze">Light Haze (V = 4 km, 3.1 dB/km FSO)</option>
+              <option value="fog">Advection Fog / Cloud (V = 0.4 km → 73.5 GHz E-Band)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="formula-banner">
+          <span id="eqLeft">t_flight = L/c = 10.64 µs &nbsp;|&nbsp; Diffraction-Limited θ_diff = 1.22λ/D = 12.6 µrad (D_rx = 15 cm)</span>
+          <span class="emerald" id="eqRight">Rytov σ_R² = 0.142 &nbsp;|&nbsp; Residual Pointing σ_θ = 3.8 µrad &nbsp;|&nbsp; He Sound Speed = 1,007.4 m/s</span>
+        </div>
+
+        <div class="dual-grid">
+          <div class="canvas-wrap">
+            <canvas id="unshieldedCanvas" height="380"></canvas>
+            <div class="hud">
+              <span class="rose">UNSTABILIZED WIDE-BEAM RF TOWER (2.4 / 5.8 GHz)</span>
+              <span>Broad Sidelobes + Multipath + Intercept Footprint</span>
+            </div>
+            <div class="hud-bottom">
+              <span>Wide ground-to-air radiation cone (~18° beamwidth)</span>
+              <span class="amber">Amber = Off-Axis RF Interference &amp; Eavesdrop Zone</span>
+            </div>
+          </div>
+
+          <div class="canvas-wrap">
+            <canvas id="rubyAirCanvas" height="380"></canvas>
+            <div class="hud">
+              <span class="cyan">RUBYAIR 1550 nm FSO + 73.5 GHz E-BAND RELAY</span>
+              <span class="emerald" id="hudActiveChannel">Active: 1550 nm FSO (P_tx = +27 dBm)</span>
+            </div>
+            <div class="hud-bottom">
+              <span>TeO₂ AOD + Piezo FSM + Ultrasonic Aperture Sheath</span>
+              <span class="purple">Purple = Aerostat Helium Acoustic Bus (1,007.4 m/s)</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric">
+            <div class="lbl">Physical Propagation Delay</div>
+            <div class="val cyan" id="mLatency">—</div>
+            <div class="sub" id="mDistSub">Exact slant path L / c_air</div>
+          </div>
+          <div class="metric">
+            <div class="lbl">Shannon-Hartley Link Capacity</div>
+            <div class="val emerald" id="mThroughput">—</div>
+            <div class="sub" id="mActiveMode">1550 nm FSO / 73.5 GHz E-Band</div>
+          </div>
+          <div class="metric">
+            <div class="lbl">Residual Pointing Jitter (σ_θ)</div>
+            <div class="val purple" id="mJitter">—</div>
+            <div class="sub" id="mRawJitter">After TeO₂ AOD + FSM rejection</div>
+          </div>
+          <div class="metric">
+            <div class="lbl">Rytov Scintillation Index (σ_R²)</div>
+            <div class="val amber" id="mRytov">—</div>
+            <div class="sub" id="mFriedSub">Fried coherence r₀ along slant path</div>
+          </div>
+          <div class="metric">
+            <div class="lbl">Received Power / Link Margin</div>
+            <div class="val cyan" id="mMargin">—</div>
+            <div class="sub" id="mRxPowerSub">P_rx vs. receiver sensitivity threshold</div>
+          </div>
+          <div class="metric">
+            <div class="lbl">Aerostat Helium Acoustic Bus</div>
+            <div class="val flame" id="mHeAcoustic">1,007.4 m/s</div>
+            <div class="sub" id="mHeSub">c_He = √(γRT/M) at ISA altitude temp</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel-section" id="budget-tab">
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">Complete Physical Link Budget (1550 nm FSO Primary &amp; 73.5 GHz E-Band Secondary)</div>
+        </div>
+        <table class="budget-table">
+          <thead>
+            <tr>
+              <th>Parameter</th>
+              <th>1550 nm FSO Optical Channel</th>
+              <th>73.5 GHz E-Band mmWave Channel</th>
+              <th>Physical Basis</th>
+            </tr>
+          </thead>
+          <tbody id="budgetTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">Live Closed-Loop Pointing Error (µrad) &amp; Received Optical/RF Power (dBm)</div>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="telemetryCanvas" height="280"></canvas>
+          <div class="hud">
+            <span><span class="rose">■ Uncompensated Aerostat Sway (µrad)</span> &nbsp;|&nbsp; <span class="cyan">■ Residual AOD Error (µrad)</span> &nbsp;|&nbsp; <span class="emerald">■ Link Margin (dB)</span></span>
+            <span>Von Kármán Gust Spectrum + Closed-Loop Rejection</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel-section" id="arch-tab">
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">Exact Physics Models Implemented in RubyAir v2</div>
+        </div>
+        <div class="thesis-grid">
+          <div class="thesis-card">
+            <h3><span class="cyan">01</span> Hufnagel-Valley <code style="color:var(--cyan);">Cₙ²(h)</code> &amp; Rytov Variance</h3>
+            <p>
+              Integrates the Hufnagel-Valley atmospheric refractive-index structure profile <code style="color:var(--cyan);">Cₙ²(h)</code> from ground to aerostat altitude <code style="color:var(--cyan);">h</code> to compute the spherical-wave Rytov scintillation variance <code style="color:var(--cyan);">σ_R² = 0.5 · k^(7/6) · ∫ Cₙ²(z) z^(5/6) dz</code> and Fried coherence diameter <code style="color:var(--cyan);">r₀</code>.
+            </p>
+          </div>
+          <div class="thesis-card">
+            <h3><span class="purple">02</span> <code style="color:var(--purple);">TeO₂</code> Acousto-Optic Beam Deflection</h3>
+            <p>
+              Models a Tellurium Dioxide (<code style="color:var(--purple);">TeO₂</code>) shear-mode acousto-optic deflector (<code style="color:var(--purple);">v_acoustic ≈ 617 m/s</code>, transit time <code style="color:var(--purple);">~4.8 µs</code> across a 3 mm optical aperture) paired with a fast steering mirror (FSM) to attenuate aerostat wind jitter via a closed-loop control transfer function <code style="color:var(--purple);">1 / (1 + f_bw / f_gust)</code>.
+            </p>
+          </div>
+          <div class="thesis-card">
+            <h3><span class="emerald">03</span> Ultrasonic Boundary-Layer Aperture Sheath</h3>
+            <p>
+              A <code style="color:var(--emerald);">40 kHz</code> ultrasonic standing-wave acoustic curtain across the optical dome sheds fog/rain droplets via acoustic radiation pressure and breaks up local thermal boundary-layer plumes right in front of the transceiver window, reducing dome-induced wavefront distortion without altering free-space air miles away.
+            </p>
+          </div>
+          <div class="thesis-card">
+            <h3><span class="flame">04</span> ISA Standard Atmosphere &amp; Helium Envelope Speed</h3>
+            <p>
+              Computes International Standard Atmosphere (ISA) temperature <code style="color:var(--flame);">T(h) = 288.15 − 6.5·h</code> (troposphere) and exact helium sound speed <code style="color:var(--flame);">c_He = √(1.667 · R · T(h) / 0.0040026)</code> inside the aerostat's lifting gas cell for internal ultrasonic structural/tether telemetry.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (function() {
+      "use strict";
+
+      const C_VACUUM = 299792458.0; // m/s
+      const N_AIR = 1.000273;       // refractive index of standard air at 1550 nm
+      const C_AIR = C_VACUUM / N_AIR;
+      const R_GAS = 8.314462618;
+      const LAMBDA_FSO = 1550e-9;   // 1550 nm eye-safe IR
+      const K_WAVE = (2 * Math.PI) / LAMBDA_FSO;
+      const D_TX_FSO = 0.08;        // 8 cm transmit aperture
+      const D_RX_FSO = 0.15;        // 15 cm receive aperture
+      const P_TX_FSO_DBM = 27.0;    // 500 mW (+27 dBm) eye-safe expanded beam
+      const RX_SENS_FSO_DBM = -36.0; // APD + coherent/OOK sensitivity for 40 Gbps
+
+      const FREQ_EBAND = 73.5e9;    // 73.5 GHz E-Band
+      const LAMBDA_EBAND = C_VACUUM / FREQ_EBAND;
+      const P_TX_EBAND_DBM = 30.0;  // 1 W (+30 dBm)
+      const ANT_GAIN_DBI = 43.0;    // 0.35 m high-gain Cassegrain dish
+      const RX_SENS_EBAND_DBM = -64.0; // 10 Gbps QAM-64 threshold
+
+      let altKm = 3.0;
+      let horizKm = 1.1;
+      let windMs = 16;
+      let cn2Ground = 1.7e-14;
+      let aodBwHz = 2500;
+      let sheathIntensity = 1.6;
+      let weather = "clear";
+      let gustSeed = 7319;
+      let animRunning = true;
+      let tSim = 0;
+
+      const HISTORY = 120;
+      const rawJitterHist = new Float32Array(HISTORY);
+      const stabJitterHist = new Float32Array(HISTORY);
+      const marginHist = new Float32Array(HISTORY);
+
+      function computePhysics() {
+        const slantKm = Math.hypot(altKm, horizKm);
+        const slantM = slantKm * 1000.0;
+        const elevRad = Math.atan2(altKm, horizKm);
+        const elevDeg = (elevRad * 180) / Math.PI;
+        const zenithRad = Math.max(0.01, (Math.PI / 2) - elevRad);
+        const secZenith = 1.0 / Math.cos(Math.min(1.48, zenithRad));
+
+        // Exact propagation latency in air
+        const latencyUs = (slantM / C_AIR) * 1e6;
+
+        // ISA Temperature at aerostat altitude (K)
+        const tempK = altKm <= 11.0 ? (288.15 - 6.5 * altKm) : 216.65;
+        // Exact Helium acoustic velocity c = sqrt(gamma * R * T / M)
+        const cHelium = Math.sqrt((1.667 * R_GAS * tempK) / 0.0040026);
+
+        // Hufnagel-Valley Cn2(h) numerical integration along slant path (40 steps)
+        const steps = 40;
+        const dh = (altKm * 1000.0) / steps;
+        let rytovIntegral = 0;
+        let friedIntegral = 0;
+        for (let i = 1; i <= steps; i++) {
+          const h = i * dh;
+          const z = h * secZenith;
+          const cn2 = 0.00594 * Math.pow(windMs / 27.0, 2) * Math.pow(h * 1e-5, 10) * Math.exp(-h / 1000.0)
+                    + 2.7e-16 * Math.exp(-h / 1500.0)
+                    + cn2Ground * Math.exp(-h / 100.0);
+          rytovIntegral += cn2 * Math.pow(z, 5.0 / 6.0) * dh * secZenith;
+          friedIntegral += cn2 * dh * secZenith;
+        }
+        const rytovVar = Math.min(4.5, 0.5 * Math.pow(K_WAVE, 7.0 / 6.0) * rytovIntegral);
+        const r0Cm = Math.pow(0.423 * K_WAVE * K_WAVE * Math.max(1e-18, friedIntegral), -3.0 / 5.0) * 100.0;
+
+        // Diffraction-limited beam divergence + turbulence beam spread
+        const thetaDiffUrad = (1.22 * LAMBDA_FSO / D_TX_FSO) * 1e6; // ~23.6 urad
+        const thetaTurbUrad = (LAMBDA_FSO / Math.max(0.01, r0Cm / 100.0)) * 1e6;
+        const effDivUrad = Math.hypot(thetaDiffUrad, thetaTurbUrad * 0.45);
+        const spotDiameterM = (effDivUrad * 1e-6) * slantM;
+
+        // Aerostat wind-induced angular sway (urad) vs TeO2 AOD + FSM closed-loop rejection
+        const rawJitterUrad = 14.0 + windMs * 8.2 * Math.pow(3.0 / Math.max(0.5, altKm), 0.25);
+        const loopRejection = 1.0 / (1.0 + (aodBwHz / 65.0));
+        const sensorNoiseFloorUrad = 1.4; // quad-cell / focal-plane array noise floor
+        const residJitterUrad = Math.hypot(rawJitterUrad * loopRejection, sensorNoiseFloorUrad);
+
+        // FSO Link Budget (dBm)
+        let fsoAtmDbPerKm = 0.44; // Kim/Kruse clear air
+        if (weather === "haze") fsoAtmDbPerKm = 3.1;
+        if (weather === "fog") fsoAtmDbPerKm = 38.0;
+
+        const geomLossFsoDb = 20.0 * Math.log10(Math.max(1.0, spotDiameterM / D_RX_FSO));
+        const atmLossFsoDb = fsoAtmDbPerKm * slantKm;
+        const pointingLossFsoDb = 4.343 * Math.pow(residJitterUrad / Math.max(5.0, effDivUrad * 0.5), 2);
+        // Ultrasonic aperture sheath reduces dome condensation & local thermal plume scintillation
+        const domeScintLossDb = Math.max(0.15, (2.4 * Math.sqrt(rytovVar)) * (1.0 - 0.26 * sheathIntensity));
+        const optEffDb = 3.2; // Tx + Rx optics insertion loss
+
+        const pRxFsoDbm = P_TX_FSO_DBM - geomLossFsoDb - atmLossFsoDb - pointingLossFsoDb - domeScintLossDb - optEffDb;
+        const fsoMarginDb = pRxFsoDbm - RX_SENS_FSO_DBM;
+
+        // 73.5 GHz E-Band mmWave Secondary Link Budget (Friis + ITU-R atmospheric absorption)
+        const fsplEbandDb = 20.0 * Math.log10((4.0 * Math.PI * slantM) / LAMBDA_EBAND);
+        const gasRainEbandDbPerKm = (weather === "fog") ? 1.45 : (weather === "haze" ? 0.55 : 0.32);
+        const atmLossEbandDb = gasRainEbandDbPerKm * slantKm;
+        const eBandBeamwidthUrad = 12500.0; // ~0.72 deg dish beamwidth
+        const pointingLossEbandDb = 12.0 * Math.pow(residJitterUrad / eBandBeamwidthUrad, 2);
+        const pRxEbandDbm = P_TX_EBAND_DBM + (2.0 * ANT_GAIN_DBI) - fsplEbandDb - atmLossEbandDb - pointingLossEbandDb - 2.5;
+        const eBandMarginDb = pRxEbandDbm - RX_SENS_EBAND_DBM;
+
+        // Shannon-Hartley Capacity C = B * log2(1 + SNR)
+        let activeChannel = "1550 nm FSO Primary";
+        let activeMarginDb = fsoMarginDb;
+        let capacityGbps = 0;
+
+        if (fsoMarginDb >= 2.0) {
+          const snrLinear = Math.pow(10, (fsoMarginDb + 11.0) / 10.0);
+          // 10 GHz optical modulation bandwidth capped at 100 Gbps transceiver ceiling
+          capacityGbps = Math.min(100.0, 10.0 * Math.log2(1.0 + snrLinear));
+        } else {
+          activeChannel = "73.5 GHz E-Band Failover";
+          activeMarginDb = eBandMarginDb;
+          const snrEband = Math.max(0.1, Math.pow(10, (eBandMarginDb + 9.0) / 10.0));
+          // 2.5 GHz E-Band channel bandwidth
+          capacityGbps = Math.max(0, Math.min(20.0, 2.5 * Math.log2(1.0 + snrEband)));
+        }
+
+        return {
+          slantKm,
+          elevDeg,
+          latencyUs,
+          tempK,
+          cHelium,
+          rytovVar,
+          r0Cm,
+          thetaDiffUrad,
+          effDivUrad,
+          spotDiameterM,
+          rawJitterUrad,
+          residJitterUrad,
+          geomLossFsoDb,
+          atmLossFsoDb,
+          pointingLossFsoDb,
+          domeScintLossDb,
+          pRxFsoDbm,
+          fsoMarginDb,
+          fsplEbandDb,
+          atmLossEbandDb,
+          pRxEbandDbm,
+          eBandMarginDb,
+          activeChannel,
+          activeMarginDb,
+          capacityGbps
+        };
+      }
+
+      function updateUI() {
+        altKm = parseFloat(document.getElementById("altSlider").value) || 3.0;
+        horizKm = parseFloat(document.getElementById("horizSlider").value) || 1.1;
+        windMs = parseFloat(document.getElementById("windSlider").value) || 16;
+        cn2Ground = parseFloat(document.getElementById("cn2Select").value) || 1.7e-14;
+        aodBwHz = parseFloat(document.getElementById("aodBwSlider").value) || 2500;
+        sheathIntensity = parseFloat(document.getElementById("sheathSlider").value) || 1.6;
+        weather = document.getElementById("weatherSelect").value || "clear";
+
+        const m = computePhysics();
+
+        document.getElementById("altPill").textContent = `Slant Range: ${m.slantKm.toFixed(2)} km (θ_el = ${m.elevDeg.toFixed(1)}°)`;
+        document.getElementById("ratePill").textContent = `Shannon Cap: ${m.capacityGbps.toFixed(1)} Gbps · Margin ${m.activeMarginDb.toFixed(1)} dB`;
+        document.getElementById("hudActiveChannel").textContent = `Active: ${m.activeChannel}`;
+
+        document.getElementById("eqLeft").textContent =
+          `t_flight = L/c_air = ${m.latencyUs.toFixed(2)} µs  |  Spot Ø = ${(m.spotDiameterM * 100).toFixed(1)} cm (θ_eff = ${m.effDivUrad.toFixed(1)} µrad)`;
+        document.getElementById("eqRight").textContent =
+          `Rytov σ_R² = ${m.rytovVar.toFixed(3)}  |  Residual σ_θ = ${m.residJitterUrad.toFixed(2)} µrad  |  He c_sound = ${m.cHelium.toFixed(1)} m/s`;
+
+        document.getElementById("mLatency").textContent = `${m.latencyUs.toFixed(2)} µs`;
+        document.getElementById("mDistSub").textContent = `Over ${m.slantKm.toFixed(2)} km slant path (n_air = 1.000273)`;
+        document.getElementById("mThroughput").textContent = `${m.capacityGbps.toFixed(1)} Gbps`;
+        document.getElementById("mActiveMode").textContent = m.activeChannel;
+        document.getElementById("mJitter").textContent = `${m.residJitterUrad.toFixed(2)} µrad`;
+        document.getElementById("mRawJitter").textContent = `Suppressed from ${m.rawJitterUrad.toFixed(1)} µrad wind sway`;
+        document.getElementById("mRytov").textContent = m.rytovVar.toFixed(3);
+        document.getElementById("mFriedSub").textContent = `Fried coherence r₀ = ${m.r0Cm.toFixed(1)} cm`;
+        document.getElementById("mMargin").textContent = `${m.activeMarginDb.toFixed(1)} dB`;
+        const rxVal = m.activeChannel.startsWith("1550") ? m.pRxFsoDbm : m.pRxEbandDbm;
+        document.getElementById("mRxPowerSub").textContent = `P_rx = ${rxVal.toFixed(1)} dBm`;
+        document.getElementById("mHeAcoustic").textContent = `${m.cHelium.toFixed(1)} m/s`;
+        document.getElementById("mHeSub").textContent = `ISA T(${altKm.toFixed(1)} km) = ${m.tempK.toFixed(1)} K`;
+
+        // Populate exact link budget table
+        const tbody = document.getElementById("budgetTableBody");
+        tbody.innerHTML = `
+          <tr>
+            <td>Transmit Power (P_tx)</td>
+            <td class="cyan">+${P_TX_FSO_DBM.toFixed(1)} dBm (500 mW)</td>
+            <td class="emerald">+${P_TX_EBAND_DBM.toFixed(1)} dBm (1.0 W)</td>
+            <td>Eye-safe expanded aperture / E-Band PA</td>
+          </tr>
+          <tr>
+            <td>Antenna / Aperture Gain</td>
+            <td class="cyan">D_rx = 15 cm (${(m.spotDiameterM * 100).toFixed(1)} cm spot)</td>
+            <td class="emerald">+${(2 * ANT_GAIN_DBI).toFixed(1)} dBi (2 × 43 dBi dishes)</td>
+            <td>Diffraction + turbulence beam spread</td>
+          </tr>
+          <tr>
+            <td>Geometric / Free-Space Loss</td>
+            <td class="rose">-${m.geomLossFsoDb.toFixed(2)} dB</td>
+            <td class="rose">-${m.fsplEbandDb.toFixed(2)} dB</td>
+            <td>20·log₁₀(Spot/D_rx) vs. Friis FSPL</td>
+          </tr>
+          <tr>
+            <td>Atmospheric Attenuation</td>
+            <td class="amber">-${m.atmLossFsoDb.toFixed(2)} dB</td>
+            <td class="amber">-${m.atmLossEbandDb.toFixed(2)} dB</td>
+            <td>Kim/Kruse visibility vs. ITU-R O₂/H₂O/fog</td>
+          </tr>
+          <tr>
+            <td>Scintillation &amp; Pointing Loss</td>
+            <td class="purple">-${(m.domeScintLossDb + m.pointingLossFsoDb).toFixed(2)} dB</td>
+            <td class="purple">-${(4.343 * Math.pow(m.residJitterUrad / 12500.0, 2)).toFixed(3)} dB</td>
+            <td>Rytov σ_R²=${m.rytovVar.toFixed(2)} + TeO₂ AOD σ_θ=${m.residJitterUrad.toFixed(1)} µrad</td>
+          </tr>
+          <tr>
+            <td>Received Power (P_rx) &amp; Margin</td>
+            <td class="${m.fsoMarginDb >= 2 ? "emerald" : "rose"}">${m.pRxFsoDbm.toFixed(1)} dBm (Margin: ${m.fsoMarginDb.toFixed(1)} dB)</td>
+            <td class="${m.eBandMarginDb >= 2 ? "emerald" : "rose"}">${m.pRxEbandDbm.toFixed(1)} dBm (Margin: ${m.eBandMarginDb.toFixed(1)} dB)</td>
+            <td>vs. -36.0 dBm FSO / -64.0 dBm E-Band sensitivity</td>
+          </tr>
+        `;
+      }
+
+      function stepTelemetry(m) {
+        // Von Karman multi-frequency wind gust realization
+        const gust = Math.sin(tSim * 1.7 + gustSeed) * 0.32
+                   + Math.cos(tSim * 4.3 + gustSeed * 0.4) * 0.18
+                   + Math.sin(tSim * 11.1 + gustSeed * 0.9) * 0.08;
+        const instRaw = Math.max(3.0, m.rawJitterUrad * (1.0 + gust));
+        const loopRejection = 1.0 / (1.0 + (aodBwHz / 65.0));
+        const instStab = Math.hypot(instRaw * loopRejection, 1.4);
+        const instMargin = m.activeMarginDb + Math.cos(tSim * 2.9) * Math.max(0.2, 1.8 - 0.55 * sheathIntensity);
+
+        for (let i = 0; i < HISTORY - 1; i++) {
+          rawJitterHist[i] = rawJitterHist[i + 1];
+          stabJitterHist[i] = stabJitterHist[i + 1];
+          marginHist[i] = marginHist[i + 1];
+        }
+        rawJitterHist[HISTORY - 1] = instRaw;
+        stabJitterHist[HISTORY - 1] = instStab;
+        marginHist[HISTORY - 1] = instMargin;
+      }
+
+      function drawScene(canvasId, isRubyAir, m) {
+        const canvas = document.getElementById(canvasId);
+        if (!canvas) return;
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        const w = Math.max(280, Math.floor(rect.width * dpr));
+        const h = Math.floor(380 * dpr);
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+        }
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#05070b";
+        ctx.fillRect(0, 0, w, h);
+
+        const groundY = h - 46 * dpr;
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.16)";
+        ctx.lineWidth = 1 * dpr;
+        ctx.beginPath();
+        ctx.moveTo(20 * dpr, groundY);
+        ctx.lineTo(w - 20 * dpr, groundY);
+        ctx.stroke();
+
+        const tx = w * 0.16;
+        const ty = groundY - 36 * dpr;
+        ctx.strokeStyle = "#93a4bc";
+        ctx.lineWidth = 2 * dpr;
+        ctx.beginPath();
+        ctx.moveTo(tx - 10 * dpr, groundY);
+        ctx.lineTo(tx, ty);
+        ctx.lineTo(tx + 10 * dpr, groundY);
+        ctx.stroke();
+
+        const altNorm = Math.min(1.0, Math.max(0.15, altKm / 20.0));
+        const horizNorm = Math.min(1.0, Math.max(0.1, horizKm / 25.0));
+        const baseBx = w * (0.45 + horizNorm * 0.42);
+        const baseBy = groundY - (95 + altNorm * 195) * dpr;
+        const swayX = Math.sin(tSim * 1.7 + gustSeed) * (windMs * 0.55) * dpr;
+        const swayY = Math.cos(tSim * 2.4 + gustSeed) * (windMs * 0.30) * dpr;
+        const bx = baseBx + swayX;
+        const by = baseBy + swayY;
+
+        if (!isRubyAir) {
+          const wanderAngle = Math.sin(tSim * 2.5) * (0.14 + windMs * 0.004);
+          const aimX = bx + Math.sin(wanderAngle) * 145 * dpr;
+          const aimY = by - Math.cos(wanderAngle) * 55 * dpr;
+
+          for (let k = -4; k <= 4; k++) {
+            ctx.beginPath();
+            ctx.strokeStyle = (k === 0) ? "rgba(244, 63, 94, 0.75)" : "rgba(245, 158, 11, 0.25)";
+            ctx.lineWidth = (k === 0 ? 2.4 : 1.3) * dpr;
+            ctx.moveTo(tx, ty);
+            ctx.lineTo(aimX + k * 24 * dpr, aimY + k * 18 * dpr);
+            ctx.stroke();
+          }
+        } else {
+          const loopRejection = 1.0 / (1.0 + (aodBwHz / 65.0));
+          const targetX = bx + swayX * loopRejection;
+          const targetY = by + swayY * loopRejection;
+
+          // 73.5 GHz E-Band narrow guard beam
+          ctx.fillStyle = "rgba(16, 185, 129, 0.09)";
+          ctx.beginPath();
+          ctx.moveTo(tx, ty);
+          ctx.lineTo(targetX - 12 * dpr, targetY - 9 * dpr);
+          ctx.lineTo(targetX + 12 * dpr, targetY + 9 * dpr);
+          ctx.closePath();
+          ctx.fill();
+
+          // Collimated 1550 nm FSO or E-Band primary link
+          ctx.strokeStyle = m.activeChannel.startsWith("1550") ? "#00e5ff" : "#10b981";
+          ctx.lineWidth = 2.6 * dpr;
+          ctx.beginPath();
+          ctx.moveTo(tx, ty);
+          ctx.lineTo(targetX, targetY);
+          ctx.stroke();
+
+          // Ultrasonic 40 kHz boundary-layer aperture sheath rings at ground dome
+          if (sheathIntensity > 0.05) {
+            ctx.strokeStyle = `rgba(16, 185, 129, ${0.22 + 0.24 * sheathIntensity})`;
+            ctx.lineWidth = 1.4 * dpr;
+            for (let r = 1; r <= 3; r++) {
+              const frac = r * 0.05;
+              const rx = tx + (targetX - tx) * frac;
+              const ry = ty + (targetY - ty) * frac;
+              ctx.beginPath();
+              ctx.arc(rx, ry, (7 + r * 3) * dpr, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+          }
+        }
+
+        // Aerostat hull
+        ctx.fillStyle = "#111927";
+        ctx.strokeStyle = isRubyAir ? "#00e5ff" : "#93a4bc";
+        ctx.lineWidth = 2 * dpr;
+        ctx.beginPath();
+        ctx.ellipse(bx, by, 38 * dpr, 16 * dpr, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Internal Helium acoustic standing wave (1,007.4 m/s)
+        if (isRubyAir) {
+          ctx.strokeStyle = "#a855f7";
+          ctx.lineWidth = 1.6 * dpr;
+          ctx.beginPath();
+          for (let i = -26; i <= 26; i += 2) {
+            const wx = bx + i * dpr;
+            const wy = by + Math.sin(i * 0.35 + tSim * 9.0) * 5 * dpr;
+            if (i === -26) ctx.moveTo(wx, wy); else ctx.lineTo(wx, wy);
+          }
+          ctx.stroke();
+        }
+      }
+
+      function drawTelemetryGraph() {
+        const canvas = document.getElementById("telemetryCanvas");
+        if (!canvas) return;
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        const w = Math.max(280, Math.floor(rect.width * dpr));
+        const h = Math.floor(280 * dpr);
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+        }
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#05070b";
+        ctx.fillRect(0, 0, w, h);
+
+        function plotSeries(arr, minVal, maxVal, color, lw) {
+          ctx.strokeStyle = color;
+          ctx.lineWidth = lw * dpr;
+          ctx.beginPath();
+          for (let i = 0; i < HISTORY; i++) {
+            const x = (i / (HISTORY - 1)) * w;
+            const norm = Math.min(1.0, Math.max(0.0, (arr[i] - minVal) / (maxVal - minVal)));
+            const y = h - 22 * dpr - norm * (h - 48 * dpr);
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+
+        plotSeries(rawJitterHist, 0.0, 350.0, "#f43f5e", 1.5);
+        plotSeries(stabJitterHist, 0.0, 350.0, "#00e5ff", 2.2);
+        plotSeries(marginHist, -10.0, 45.0, "#10b981", 1.8);
+      }
+
+      function loop() {
+        const m = computePhysics();
+        if (animRunning) {
+          tSim += 0.035;
+          stepTelemetry(m);
+        }
+        drawScene("unshieldedCanvas", false, m);
+        drawScene("rubyAirCanvas", true, m);
+        drawTelemetryGraph();
+        requestAnimationFrame(loop);
+      }
+
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+          document.querySelectorAll(".panel-section").forEach(p => p.classList.remove("active"));
+          btn.classList.add("active");
+          document.getElementById(btn.dataset.tab).classList.add("active");
+        });
+      });
+
+      document.getElementById("gustBtn").addEventListener("click", () => {
+        gustSeed = Math.floor(1000 + Math.random() * 90000);
+        updateUI();
+      });
+
+      document.getElementById("toggleAnimBtn").addEventListener("click", e => {
+        animRunning = !animRunning;
+        e.target.textContent = animRunning ? "❚❚ Pause Live Link" : "▶ Resume Live Link";
+      });
+
+      ["altSlider", "horizSlider", "windSlider", "cn2Select", "aodBwSlider", "sheathSlider", "weatherSelect"].forEach(id => {
+        document.getElementById(id).addEventListener("input", updateUI);
+      });
+
+      updateUI();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>

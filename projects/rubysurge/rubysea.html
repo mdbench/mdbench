@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RubySea v2 — Physics-Grounded 4D Acoustic &amp; Buoyant Plume Simulator</title>
+  <style>
+    :root {
+      --bg: #07090d;
+      --surface: #0e131c;
+      --surface-2: #141b27;
+      --border: #1e293b;
+      --text: #e6edf7;
+      --muted: #93a4bc;
+      --cyan: #00e5ff;
+      --purple: #a855f7;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --flame: #ff6b2b;
+      --rose: #f43f5e;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.5;
+      padding: 0.85rem;
+      padding-bottom: 3rem;
+    }
+
+    .shell {
+      max-width: 1360px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.95rem;
+    }
+
+    header {
+      background: linear-gradient(135deg, rgba(14, 19, 28, 0.96), rgba(20, 27, 39, 0.96));
+      border: 1px solid var(--border);
+      border-radius: 0.85rem;
+      padding: 1rem 1.2rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+    }
+
+    h1 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      background: linear-gradient(90deg, var(--cyan), var(--flame));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      font-family: var(--mono);
+      font-size: 0.73rem;
+    }
+
+    .pill {
+      background: #06080c;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 0.3rem 0.7rem;
+      color: var(--cyan);
+    }
+
+    .tabs {
+      display: flex;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+      padding: 0.35rem;
+    }
+
+    .tab-btn {
+      flex: 1 1 180px;
+      padding: 0.55rem 0.9rem;
+      border-radius: 0.55rem;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn.active {
+      background: linear-gradient(135deg, rgba(0, 229, 255, 0.16), rgba(255, 107, 43, 0.2));
+      border-color: var(--cyan);
+      color: #fff;
+    }
+
+    .panel-section {
+      display: none;
+      flex-direction: column;
+      gap: 0.95rem;
+    }
+
+    .panel-section.active {
+      display: flex;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0.85rem;
+      padding: 1rem 1.1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      padding-bottom: 0.55rem;
+      border-bottom: 1px solid rgba(30, 41, 59, 0.85);
+    }
+
+    .card-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 0.8rem;
+      align-items: end;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+
+    .field label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+
+    input[type="number"], input[type="range"], select {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 0.5rem;
+      padding: 0.45rem 0.65rem;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+    }
+
+    input[type="range"] {
+      padding: 0.2rem 0;
+      accent-color: var(--cyan);
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+
+    button.btn {
+      padding: 0.48rem 0.85rem;
+      border-radius: 0.5rem;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    button.btn:hover {
+      border-color: var(--cyan);
+      color: #fff;
+    }
+
+    button.btn.primary {
+      background: linear-gradient(135deg, rgba(0, 229, 255, 0.2), rgba(255, 107, 43, 0.24));
+      border-color: var(--cyan);
+      color: #fff;
+    }
+
+    .dual-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 0.9rem;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      background: #05070b;
+      border: 1px solid var(--border);
+      border-radius: 0.65rem;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      touch-action: none;
+    }
+
+    .hud {
+      position: absolute;
+      top: 0.55rem;
+      left: 0.65rem;
+      right: 0.65rem;
+      display: flex;
+      justify-content: space-between;
+      pointer-events: none;
+      font-family: var(--mono);
+      font-size: 0.69rem;
+      color: var(--muted);
+    }
+
+    .hud-bottom {
+      position: absolute;
+      bottom: 0.5rem;
+      left: 0.65rem;
+      right: 0.65rem;
+      display: flex;
+      justify-content: space-between;
+      pointer-events: none;
+      font-family: var(--mono);
+      font-size: 0.67rem;
+      color: var(--muted);
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 0.65rem;
+      font-family: var(--mono);
+    }
+
+    .metric {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 0.6rem;
+      padding: 0.65rem 0.75rem;
+    }
+
+    .metric .lbl {
+      font-size: 0.66rem;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .metric .val {
+      font-size: 1.0rem;
+      font-weight: 700;
+      margin-top: 0.15rem;
+    }
+
+    .metric .sub {
+      font-size: 0.67rem;
+      color: var(--muted);
+      margin-top: 0.1rem;
+    }
+
+    .cyan { color: var(--cyan); }
+    .purple { color: var(--purple); }
+    .emerald { color: var(--emerald); }
+    .amber { color: var(--amber); }
+    .flame { color: var(--flame); }
+    .rose { color: var(--rose); }
+
+    .formula-banner {
+      background: var(--surface-2);
+      border: 1px solid rgba(0, 229, 255, 0.3);
+      border-radius: 0.65rem;
+      padding: 0.8rem 1rem;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      color: var(--text);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.6rem;
+    }
+
+    .thesis-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 0.85rem;
+    }
+
+    .thesis-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 0.65rem;
+      padding: 0.95rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    .thesis-card h3 {
+      font-size: 0.88rem;
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .thesis-card p {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <div class="brand-row">
+        <svg width="36" height="36" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <defs>
+            <linearGradient id="seaWave" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#00e5ff"></stop>
+              <stop offset="100%" stop-color="#10b981"></stop>
+            </linearGradient>
+            <linearGradient id="firePlume" x1="0%" y1="100%" x2="0%" y2="0%">
+              <stop offset="0%" stop-color="#f43f5e"></stop>
+              <stop offset="60%" stop-color="#ff6b2b"></stop>
+              <stop offset="100%" stop-color="#f59e0b"></stop>
+            </linearGradient>
+          </defs>
+          <circle cx="32" cy="32" r="26" fill="#0d1420" stroke="url(#seaWave)" stroke-width="2.2"></circle>
+          <path d="M16 44 Q24 22 32 34 T48 18" fill="none" stroke="url(#firePlume)" stroke-width="3.2" stroke-linecap="round"></path>
+          <path d="M12 40 Q22 32 32 40 T52 36" fill="none" stroke="url(#seaWave)" stroke-width="2.4" stroke-linecap="round"></path>
+        </svg>
+        <div>
+          <h1>RubySea v2 — Physics-Grounded 4D Acoustic &amp; Buoyant Plume Simulator</h1>
+          <p class="subtitle">Real Thermodynamic Sound Speed c = √(γRT/M), Rankine-Hugoniot Weak-Shock Overpressure, Buoyant Plume Convection &amp; Splash-Ring Phase Coupling</p>
+        </div>
+      </div>
+      <div class="pill-row">
+        <span class="pill" id="thermoPill">T = 293 K → 520 K</span>
+        <span class="pill" style="color:var(--flame);" id="speedPill">v_total = 463.8 m/s (1.35×)</span>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="wave-tab" type="button">01 4D Physical Wavefront &amp; Plume Trajectories</button>
+      <button class="tab-btn" data-tab="morton-tab" type="button">02 4D Morton-Z Continuity &amp; Energy Retention</button>
+      <button class="tab-btn" data-tab="arch-tab" type="button">03 Exact Equations &amp; Physical Limits</button>
+    </nav>
+
+    <section class="panel-section active" id="wave-tab">
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">Physical Medium &amp; Emission Controls — (x(t), y(t), z(t), t) over 1.0 m Domain</div>
+          <div class="btn-row">
+            <button class="btn primary" id="relaunchBtn" type="button">↻ Emit New Random 4D Trajectories from Origin</button>
+            <button class="btn" id="toggleAnimBtn" type="button">❚❚ Pause 4D Orbit</button>
+          </div>
+        </div>
+
+        <div class="controls">
+          <div class="field">
+            <label for="seedInput">Launch Seed</label>
+            <input type="number" id="seedInput" value="48271" min="1" max="2147483647" />
+          </div>
+          <div class="field">
+            <label for="tempSlider">Plume Core Temperature T (K) [293–1800 K]</label>
+            <input type="range" id="tempSlider" min="293" max="1800" step="10" value="580" />
+          </div>
+          <div class="field">
+            <label for="overpressureSlider">Acoustic Overpressure ΔP / P₀ [0.001–0.65]</label>
+            <input type="range" id="overpressureSlider" min="0.001" max="0.65" step="0.005" value="0.12" />
+          </div>
+          <div class="field">
+            <label for="couplingSlider">Splash-Vortex Ring Coherence (Γ)</label>
+            <input type="range" id="couplingSlider" min="0.0" max="1.0" step="0.02" value="0.82" />
+          </div>
+          <div class="field">
+            <label for="gasSelect">Medium Gas Mixture (γ, M)</label>
+            <select id="gasSelect">
+              <option value="air" selected>Dry Air (γ = 1.40, M = 28.97 g/mol)</option>
+              <option value="combustion">Hot Combustion Gas (γ = 1.33, M = 27.2 g/mol)</option>
+              <option value="helium_air">50/50 He-Air (γ = 1.52, M = 16.48 g/mol)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="formula-banner">
+          <span id="eqBannerLeft">c_thermo = √(γ·R·T / M) = 482.8 m/s &nbsp;|&nbsp; M_shock = √(1 + ((γ+1)/(2γ))·(ΔP/P₀)) = 1.050</span>
+          <span class="emerald" id="eqBannerRight">u_buoyancy = 2.4 m/s &nbsp;|&nbsp; v_total = c_thermo·M_shock + u_buoyancy = 509.4 m/s</span>
+        </div>
+
+        <div class="dual-grid">
+          <div class="canvas-wrap">
+            <canvas id="baselineAirCanvas" height="380"></canvas>
+            <div class="hud">
+              <span class="rose">AMBIENT UNCOUPLED AIR (293 K, c₀ = 343.2 m/s)</span>
+              <span>Spherical 1/r² Spreading + Viscous Decay</span>
+            </div>
+            <div class="hud-bottom">
+              <span>Origin (0,0,0,t₀) → Uncoupled Acoustic Rays</span>
+              <span class="amber">Amber = Below Coherence SNR Floor</span>
+            </div>
+          </div>
+
+          <div class="canvas-wrap">
+            <canvas id="rubySeaCanvas" height="380"></canvas>
+            <div class="hud">
+              <span class="cyan">RUBYSEA VORTEX-SPLASH + THERMAL PLUME</span>
+              <span class="flame" id="hudSpeedReadout">v_total = 509.4 m/s</span>
+            </div>
+            <div class="hud-bottom">
+              <span>Origin (0,0,0,t₀) → Phase-Locked Toroidal Rings + Buoyant Core</span>
+              <span class="emerald">Cyan/Flame = Coherent Wavefront</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric">
+            <div class="lbl">True Physical Wave Speed</div>
+            <div class="val flame" id="mTrueSpeed">—</div>
+            <div class="sub" id="mSpeedRatio">vs. 343.2 m/s ambient dry air (20 °C)</div>
+          </div>
+          <div class="metric">
+            <div class="lbl">1.0 m Transit Time (t_arr)</div>
+            <div class="val cyan" id="mTransitTime">—</div>
+            <div class="sub" id="mTransitSaved">vs. 2.914 ms in ambient air</div>
+          </div>
+          <div class="metric">
+            <div class="lbl">RubySea Wavefront Coherence</div>
+            <div class="val emerald" id="mCoherence">—</div>
+            <div class="sub">Streams staying above SNR floor at r = 1.0 m</div>
+          </div>
+          <div class="metric">
+            <div class="lbl">Ambient Air Coherence</div>
+            <div class="val rose" id="mBaseCoherence">—</div>
+            <div class="sub">Uncoupled 1/r² + thermo-viscous attenuation</div>
+          </div>
+          <div class="metric">
+            <div class="lbl">Splash 16³ / 4D Occupancy</div>
+            <div class="val purple" id="mOccupancy">—</div>
+            <div class="sub">Focused vortex filament + buoyant lift</div>
+          </div>
+          <div class="metric">
+            <div class="lbl">4D Morton-Z Jump (RubySea)</div>
+            <div class="val cyan" id="mZJump">—</div>
+            <div class="sub">Spacetime worldline continuity index</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel-section" id="morton-tab">
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">4D Morton-Z Worldline Index &amp; Acoustic Energy Retention vs. Time t</div>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="mortonCanvas" height="300"></canvas>
+          <div class="hud">
+            <span><span class="cyan">■ RubySea 4D Z-Trace</span> &nbsp;|&nbsp; <span class="rose">■ Ambient Air 4D Z-Trace</span> &nbsp;|&nbsp; <span class="emerald">■ RubySea Energy Retention</span></span>
+            <span>4D Coordinates: (x(t), y(t), z(t), t)</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel-section" id="arch-tab">
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">Exact Fluid &amp; Acoustic Equations Used in RubySea v2</div>
+        </div>
+        <div class="thesis-grid">
+          <div class="thesis-card">
+            <h3><span class="cyan">01</span> Ideal-Gas Acoustic Speed <code style="color:var(--cyan);">c = √(γRT / M)</code></h3>
+            <p>
+              In dry air at <code style="color:var(--cyan);">T = 293.15 K</code> (<code style="color:var(--cyan);">20 °C</code>), <code style="color:var(--cyan);">γ = 1.40</code>, <code style="color:var(--cyan);">R = 8.3145 J/(mol·K)</code>, and <code style="color:var(--cyan);">M = 0.02897 kg/mol</code>, giving <code style="color:var(--cyan);">c₀ = 343.2 m/s</code>. Heating the plume core to <code style="color:var(--flame);">580 K</code> raises linear sound speed to <code style="color:var(--flame);">482.8 m/s</code> (<code style="color:var(--flame);">1.41×</code>). Reaching <code style="color:var(--flame);">~1,000+ m/s</code> in pure air requires extreme plasma/combustion temperatures (<code style="color:var(--flame);">&gt; 2,500 K</code>) or a lighter gas mixture like Helium-Air.
+            </p>
+          </div>
+          <div class="thesis-card">
+            <h3><span class="flame">02</span> Weak-Shock Mach Factor <code style="color:var(--flame);">M_s = √(1 + ((γ+1)/(2γ))·(ΔP/P₀))</code></h3>
+            <p>
+              When acoustic overpressure <code style="color:var(--flame);">ΔP</code> is non-negligible compared to ambient pressure <code style="color:var(--flame);">P₀ = 101.325 kPa</code>, nonlinear steepening accelerates the wavefront via the Rankine-Hugoniot relation. For <code style="color:var(--flame);">ΔP/P₀ = 0.12</code> (<code style="color:var(--flame);">12.2 kPa</code>), <code style="color:var(--flame);">M_s = 1.050</code>, adding a genuine <code style="color:var(--flame);">5.0%</code> nonlinear speed boost on top of thermal acceleration.
+            </p>
+          </div>
+          <div class="thesis-card">
+            <h3><span class="emerald">03</span> Splash-Vortex Phase Coupling vs. <code style="color:var(--rose);">1/r²</code> Spreading</h3>
+            <p>
+              An uncoupled spherical wave in air loses intensity as <code style="color:var(--rose);">1/r²</code> plus thermo-viscous absorption (<code style="color:var(--rose);">α·f²</code>). Structuring emission into phase-locked toroidal vortex rings (mimicking a water splash crown) focuses acoustic momentum along coherent 4D filaments, preserving signal energy over distance even when speed gain is modest.
+            </p>
+          </div>
+          <div class="thesis-card">
+            <h3><span class="purple">04</span> Buoyant Fire Plume Convection <code style="color:var(--purple);">u_b ∝ √(g·β·ΔT·L)</code></h3>
+            <p>
+              Thermal buoyancy adds a real convective updraft velocity <code style="color:var(--purple);">u_b</code> (typically <code style="color:var(--purple);">1–8 m/s</code>) that bends and lifts the trajectory upward in <code style="color:var(--purple);">+z</code> over time <code style="color:var(--purple);">t</code>—shaping the path like a rising flame without violating conservation of momentum.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (function() {
+      "use strict";
+
+      const R_GAS = 8.314462618;   // J/(mol*K)
+      const T_AMBIENT = 293.15;    // K (20 C)
+      const P_AMBIENT = 101325.0;  // Pa (1 atm)
+      const G_ACCEL = 9.80665;     // m/s^2
+      const DOMAIN_M = 1.0;        // 1.0 meter physical test domain
+      const C_AMBIENT = Math.sqrt(1.40 * R_GAS * T_AMBIENT / 0.0289647); // 343.21 m/s
+
+      const GAS_MODELS = {
+        air:        { gamma: 1.40, M: 0.0289647, nu: 1.516e-5, label: "Dry Air" },
+        combustion: { gamma: 1.33, M: 0.0272000, nu: 2.100e-5, label: "Combustion Gas" },
+        helium_air: { gamma: 1.52, M: 0.0164800, nu: 4.200e-5, label: "50/50 He-Air" }
+      };
+
+      const NUM_STREAMS = 96;
+      const STEPS = 64;
+
+      let seed = 48271;
+      let coreTemp = 580;
+      let overpressureRatio = 0.12;
+      let ringCoupling = 0.82;
+      let gasKey = "air";
+
+      let animRunning = true;
+      let rotY = 0.65;
+      let rotX = 0.30;
+      let wAngle = 0.52;
+
+      let baseSim = null;
+      let seaSim = null;
+
+      function morton4D(x, y, z, w) {
+        let code = 0;
+        for (let b = 0; b < 8; b++) {
+          const bx = (x >>> b) & 1;
+          const by = (y >>> b) & 1;
+          const bz = (z >>> b) & 1;
+          const bw = (w >>> b) & 1;
+          code |= ((bx << 3) | (by << 2) | (bz << 1) | bw) << (b * 4);
+        }
+        return code >>> 0;
+      }
+
+      function makeRng(s) {
+        let st = (s ^ 0x9e3779b9) >>> 0;
+        return () => {
+          st = (st + 0x6d2b79f5) >>> 0;
+          let t = Math.imul(st ^ (st >>> 15), 1 | st);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296.0;
+        };
+      }
+
+      function computePhysicalSpeeds() {
+        const gas = GAS_MODELS[gasKey] || GAS_MODELS.air;
+        // 1. Thermodynamic sound speed c = sqrt(gamma * R * T / M)
+        const cThermo = Math.sqrt((gas.gamma * R_GAS * coreTemp) / gas.M);
+
+        // 2. Rankine-Hugoniot weak-shock Mach number M_s = sqrt(1 + ((gamma+1)/(2*gamma)) * (dP/P0))
+        const machShock = Math.sqrt(1.0 + ((gas.gamma + 1.0) / (2.0 * gas.gamma)) * overpressureRatio);
+
+        // 3. Buoyant plume convective updraft velocity u_b ~ 0.65 * sqrt(g * beta * dT * L)
+        const dT = Math.max(0, coreTemp - T_AMBIENT);
+        const beta = 1.0 / T_AMBIENT;
+        const uBuoyancy = 0.65 * Math.sqrt(G_ACCEL * beta * dT * DOMAIN_M);
+
+        // Effective axial propagation speed (m/s)
+        const vTotal = cThermo * machShock + uBuoyancy;
+        const speedRatio = vTotal / C_AMBIENT;
+        const transitMs = (DOMAIN_M / vTotal) * 1000.0;
+        const ambientTransitMs = (DOMAIN_M / C_AMBIENT) * 1000.0;
+
+        return {
+          gas,
+          cThermo,
+          machShock,
+          uBuoyancy,
+          vTotal,
+          speedRatio,
+          transitMs,
+          ambientTransitMs
+        };
+      }
+
+      function simulatePhysics(isRubySea, phys) {
+        const rng = makeRng(seed);
+        const streams = [];
+        const vox3 = new Uint8Array(4096);
+        const vox4 = new Set();
+        const zTrace = new Float32Array(STEPS);
+        const energyTrace = new Float32Array(STEPS);
+
+        let occ3 = 0;
+        let coherentCount = 0;
+        let zJumpSum = 0;
+        let zJumpPairs = 0;
+
+        // Time horizon normalized to ambient 1.0 m transit (2.914 ms)
+        const tHorizonSec = DOMAIN_M / C_AMBIENT;
+        const dtSec = tHorizonSec / (STEPS - 1);
+
+        for (let m = 0; m < NUM_STREAMS; m++) {
+          const u1 = rng();
+          const u2 = rng();
+          const azimuth = 2 * Math.PI * u1;
+          const polar = Math.acos(2 * u2 - 1);
+
+          const dx0 = Math.sin(polar) * Math.cos(azimuth);
+          const dy0 = Math.sin(polar) * Math.sin(azimuth);
+          const dz0 = Math.cos(polar);
+
+          // Launch from point of origin (0, 0, 0, t0)
+          const t0Frac = rng() * 0.06;
+          let x = 0, y = 0, z = 0; // meters inside [-1, +1] m box
+          let coherent = true;
+          let prevZ = 0;
+
+          // Toroidal splash-vortex ring grouping (8 azimuthal vortex filaments)
+          const ringId = m % 8;
+          const ringAngle = (ringId / 8) * Math.PI * 2;
+          const pts = [];
+
+          for (let s = 0; s < STEPS; s++) {
+            const tau = s / (STEPS - 1);
+            const tNorm = Math.min(1.0, t0Frac + tau * (1.0 - t0Frac));
+
+            if (!isRubySea) {
+              // Ambient uncoupled air: c0 = 343.2 m/s, 1/r^2 geometric spreading + turbulent jitter
+              const turb = 28.0 * (rng() - 0.5); // m/s turbulent fluctuation
+              x += (dx0 * C_AMBIENT + turb) * dtSec;
+              y += (dy0 * C_AMBIENT + 28.0 * (rng() - 0.5)) * dtSec;
+              z += (dz0 * C_AMBIENT + 28.0 * (rng() - 0.5)) * dtSec;
+
+              const rDist = Math.max(0.05, Math.hypot(x, y, z));
+              // Inverse-square energy drop + viscous dissipation
+              const relEnergy = Math.min(1.0, (0.04 / (rDist * rDist)) * Math.exp(-0.45 * rDist));
+              energyTrace[s] += relEnergy / NUM_STREAMS;
+              if (relEnergy < 0.14) coherent = false;
+            } else {
+              // RubySea: Thermodynamic + Weak-Shock speed + Splash-Vortex focusing + Buoyant Plume lift
+              // Temperature decays radially from hot core toward ambient
+              const rNow = Math.hypot(x, y, z);
+              const thermalProfile = Math.exp(-0.85 * rNow * (1.0 - 0.45 * ringCoupling));
+              const localV = C_AMBIENT + (phys.cThermo * phys.machShock - C_AMBIENT) * thermalProfile;
+
+              // Splash-vortex ring focusing bends rays toward coherent toroidal filaments
+              const targetX = Math.cos(ringAngle) * 0.42 * tau;
+              const targetY = Math.sin(ringAngle) * 0.42 * tau;
+              const vortexPull = ringCoupling * 145.0; // m/s phase-locking attraction
+              const swirl = ringCoupling * 95.0 * Math.exp(-rNow * 1.2);
+
+              const vx = dx0 * localV * (1.0 - 0.38 * ringCoupling) + (targetX - x) * vortexPull - y * swirl;
+              const vy = dy0 * localV * (1.0 - 0.38 * ringCoupling) + (targetY - y) * vortexPull + x * swirl;
+              // Buoyant fire-plume updraft lifts trajectory along +z
+              const vz = dz0 * localV + phys.uBuoyancy * (0.4 + 0.6 * tau);
+
+              x += vx * dtSec;
+              y += vy * dtSec;
+              z += vz * dtSec;
+
+              const rNew = Math.max(0.05, Math.hypot(x, y, z));
+              // Focused vortex filament reduces geometric spreading exponent from 1/r^2 toward 1/r^(2 - 1.25*Gamma)
+              const spreadExp = 2.0 - 1.25 * ringCoupling;
+              const relEnergy = Math.min(1.0, (0.04 / Math.pow(rNew, spreadExp)) * Math.exp(-0.22 * rNew));
+              energyTrace[s] += relEnergy / NUM_STREAMS;
+              if (relEnergy < 0.14) coherent = false;
+            }
+
+            const cx = Math.max(-0.98, Math.min(0.98, x));
+            const cy = Math.max(-0.98, Math.min(0.98, y));
+            const cz = Math.max(-0.98, Math.min(0.98, z));
+            const cw = tNorm * 2.0 - 1.0;
+
+            pts.push({ x: cx, y: cy, z: cz, w: cw, t: tNorm, coherent, ringId });
+
+            const bx = Math.min(15, Math.max(0, Math.floor(((cx + 1) * 0.5) * 16)));
+            const by = Math.min(15, Math.max(0, Math.floor(((cy + 1) * 0.5) * 16)));
+            const bz = Math.min(15, Math.max(0, Math.floor(((cz + 1) * 0.5) * 16)));
+            const bw = Math.min(15, Math.max(0, Math.floor(((cw + 1) * 0.5) * 16)));
+            const idx3 = (bx << 8) | (by << 4) | bz;
+            if (!vox3[idx3]) { vox3[idx3] = 1; occ3++; }
+            vox4.add((idx3 << 4) | bw);
+
+            const mx = Math.min(255, Math.max(0, Math.floor(((cx + 1) * 0.5) * 256)));
+            const my = Math.min(255, Math.max(0, Math.floor(((cy + 1) * 0.5) * 256)));
+            const mz = Math.min(255, Math.max(0, Math.floor(((cz + 1) * 0.5) * 256)));
+            const mw = Math.min(255, Math.max(0, Math.floor(((cw + 1) * 0.5) * 256)));
+            const zNorm = morton4D(mx, my, mz, mw) / 4294967295.0;
+
+            zTrace[s] += zNorm / NUM_STREAMS;
+            if (s > 0) {
+              zJumpSum += Math.abs(zNorm - prevZ);
+              zJumpPairs++;
+            }
+            prevZ = zNorm;
+          }
+
+          if (coherent) coherentCount++;
+          streams.push({ pts, coherent, ringId });
+        }
+
+        return {
+          streams,
+          coherentPct: (coherentCount / NUM_STREAMS) * 100,
+          occ3Pct: (occ3 / 4096) * 100,
+          occ4Count: vox4.size,
+          zTrace,
+          energyTrace,
+          zJumpAvg: zJumpSum / Math.max(1, zJumpPairs)
+        };
+      }
+
+      function recompute() {
+        seed = Math.max(1, parseInt(document.getElementById("seedInput").value, 10) || 48271);
+        coreTemp = parseFloat(document.getElementById("tempSlider").value) || 580;
+        overpressureRatio = parseFloat(document.getElementById("overpressureSlider").value) || 0.12;
+        ringCoupling = parseFloat(document.getElementById("couplingSlider").value) || 0.82;
+        gasKey = document.getElementById("gasSelect").value || "air";
+
+        const phys = computePhysicalSpeeds();
+
+        document.getElementById("thermoPill").textContent = `T = 293 K → ${Math.round(coreTemp)} K (${phys.gas.label})`;
+        document.getElementById("speedPill").textContent = `v_total = ${phys.vTotal.toFixed(1)} m/s (${phys.speedRatio.toFixed(2)}×)`;
+        document.getElementById("hudSpeedReadout").textContent = `v_total = ${phys.vTotal.toFixed(1)} m/s`;
+
+        document.getElementById("eqBannerLeft").textContent =
+          `c_thermo = √(γ·R·T / M) = ${phys.cThermo.toFixed(1)} m/s  |  M_shock = ${phys.machShock.toFixed(3)} (ΔP/P₀ = ${overpressureRatio.toFixed(3)})`;
+        document.getElementById("eqBannerRight").textContent =
+          `u_buoyancy = ${phys.uBuoyancy.toFixed(2)} m/s  |  v_total = ${phys.vTotal.toFixed(1)} m/s`;
+
+        baseSim = simulatePhysics(false, phys);
+        seaSim = simulatePhysics(true, phys);
+
+        document.getElementById("mTrueSpeed").textContent = `${phys.vTotal.toFixed(1)} m/s (${phys.speedRatio.toFixed(2)}×)`;
+        document.getElementById("mSpeedRatio").textContent = `c_thermo ${phys.cThermo.toFixed(1)} · M_s ${phys.machShock.toFixed(3)} · u_b ${phys.uBuoyancy.toFixed(1)} m/s`;
+
+        document.getElementById("mTransitTime").textContent = `${phys.transitMs.toFixed(3)} ms`;
+        const savedPct = ((phys.ambientTransitMs - phys.transitMs) / phys.ambientTransitMs) * 100;
+        document.getElementById("mTransitSaved").textContent = `${savedPct.toFixed(1)}% faster than ${phys.ambientTransitMs.toFixed(3)} ms ambient`;
+
+        document.getElementById("mCoherence").textContent = `${seaSim.coherentPct.toFixed(1)}%`;
+        document.getElementById("mBaseCoherence").textContent = `${baseSim.coherentPct.toFixed(1)}%`;
+        document.getElementById("mOccupancy").textContent = `${seaSim.occ3Pct.toFixed(1)}% (3D) · ${seaSim.occ4Count} 4D`;
+        document.getElementById("mZJump").textContent = seaSim.zJumpAvg.toFixed(4);
+
+        drawMorton();
+      }
+
+      function project4D(pt, width, height) {
+        const cw = Math.cos(wAngle), sw = Math.sin(wAngle);
+        const x4 = pt.x * cw - pt.w * sw * 0.45;
+        const w4 = pt.x * sw * 0.45 + pt.w * cw;
+        const p4 = 2.8 / (2.8 - w4 * 0.55);
+        const x3 = x4 * p4, y3 = pt.y * p4, z3 = pt.z * p4;
+
+        const cy = Math.cos(rotY), sy = Math.sin(rotY);
+        const cx = Math.cos(rotX), sx = Math.sin(rotX);
+        const rx = x3 * cy - z3 * sy;
+        const rz1 = x3 * sy + z3 * cy;
+        const ry = y3 * cx - rz1 * sx;
+        const rz = y3 * sx + rz1 * cx;
+
+        const p3 = 3.2 / (3.2 + rz * 0.45);
+        const scale = Math.min(width, height) * 0.34;
+        return {
+          sx: width * 0.5 + rx * scale * p3,
+          sy: height * 0.52 - ry * scale * p3
+        };
+      }
+
+      function drawCanvas(canvasId, sim, isRubySea) {
+        const canvas = document.getElementById(canvasId);
+        if (!canvas || !sim) return;
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        const w = Math.max(280, Math.floor(rect.width * dpr));
+        const h = Math.floor(380 * dpr);
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+        }
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#05070b";
+        ctx.fillRect(0, 0, w, h);
+
+        // 4D tesseract bounding box (1.0 m physical domain)
+        const verts = [];
+        for (let i = 0; i < 16; i++) {
+          verts.push(project4D({
+            x: (i & 1) ? 0.9 : -0.9,
+            y: (i & 2) ? 0.9 : -0.9,
+            z: (i & 4) ? 0.9 : -0.9,
+            w: (i & 8) ? 0.9 : -0.9
+          }, w, h));
+        }
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
+        ctx.lineWidth = 1 * dpr;
+        ctx.beginPath();
+        for (let i = 0; i < 16; i++) {
+          for (let b = 0; b < 4; b++) {
+            const j = i ^ (1 << b);
+            if (i < j) { ctx.moveTo(verts[i].sx, verts[i].sy); ctx.lineTo(verts[j].sx, verts[j].sy); }
+          }
+        }
+        ctx.stroke();
+
+        for (let m = 0; m < sim.streams.length; m++) {
+          const st = sim.streams[m];
+          ctx.beginPath();
+          if (!isRubySea) {
+            ctx.strokeStyle = st.coherent ? "#f43f5e" : "#f59e0b";
+            ctx.globalAlpha = st.coherent ? 0.55 : 0.34;
+            ctx.lineWidth = 1.1 * dpr;
+          } else {
+            ctx.strokeStyle = (m % 3 === 0) ? "#ff6b2b" : "#00e5ff";
+            ctx.globalAlpha = st.coherent ? 0.65 : 0.32;
+            ctx.lineWidth = 1.4 * dpr;
+          }
+          for (let s = 0; s < st.pts.length; s++) {
+            const p2 = project4D(st.pts[s], w, h);
+            if (s === 0) ctx.moveTo(p2.sx, p2.sy);
+            else ctx.lineTo(p2.sx, p2.sy);
+          }
+          ctx.stroke();
+        }
+
+        const originPt = project4D({ x: 0, y: 0, z: 0, w: -0.9 }, w, h);
+        ctx.globalAlpha = 1.0;
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(originPt.sx, originPt.sy, 4.5 * dpr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      function drawMorton() {
+        const canvas = document.getElementById("mortonCanvas");
+        if (!canvas || !baseSim || !seaSim) return;
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        const w = Math.max(280, Math.floor(rect.width * dpr));
+        const h = Math.floor(300 * dpr);
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+        }
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#05070b";
+        ctx.fillRect(0, 0, w, h);
+
+        // Ambient Z-trace
+        ctx.strokeStyle = "#f43f5e";
+        ctx.lineWidth = 1.5 * dpr;
+        ctx.beginPath();
+        for (let s = 0; s < STEPS; s++) {
+          const x = (s / (STEPS - 1)) * w;
+          const y = h - 22 * dpr - baseSim.zTrace[s] * (h - 48 * dpr);
+          if (s === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // RubySea Z-trace
+        ctx.strokeStyle = "#00e5ff";
+        ctx.lineWidth = 2.0 * dpr;
+        ctx.beginPath();
+        for (let s = 0; s < STEPS; s++) {
+          const x = (s / (STEPS - 1)) * w;
+          const y = h - 22 * dpr - seaSim.zTrace[s] * (h - 48 * dpr);
+          if (s === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // RubySea Energy Retention curve
+        ctx.strokeStyle = "#10b981";
+        ctx.lineWidth = 1.8 * dpr;
+        ctx.beginPath();
+        for (let s = 0; s < STEPS; s++) {
+          const x = (s / (STEPS - 1)) * w;
+          const y = h - 22 * dpr - seaSim.energyTrace[s] * (h - 48 * dpr);
+          if (s === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+
+      function animate() {
+        if (animRunning) {
+          rotY += 0.005;
+          wAngle = (wAngle + 0.0025) % (Math.PI * 2);
+        }
+        drawCanvas("baselineAirCanvas", baseSim, false);
+        drawCanvas("rubySeaCanvas", seaSim, true);
+        requestAnimationFrame(animate);
+      }
+
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+          document.querySelectorAll(".panel-section").forEach(p => p.classList.remove("active"));
+          btn.classList.add("active");
+          document.getElementById(btn.dataset.tab).classList.add("active");
+          if (btn.dataset.tab === "morton-tab") drawMorton();
+        });
+      });
+
+      document.getElementById("relaunchBtn").addEventListener("click", () => {
+        document.getElementById("seedInput").value = String(Math.floor(10000 + Math.random() * 900000));
+        recompute();
+      });
+
+      document.getElementById("toggleAnimBtn").addEventListener("click", e => {
+        animRunning = !animRunning;
+        e.target.textContent = animRunning ? "❚❚ Pause 4D Orbit" : "▶ Resume 4D Orbit";
+      });
+
+      ["seedInput", "tempSlider", "overpressureSlider", "couplingSlider", "gasSelect"].forEach(id => {
+        document.getElementById(id).addEventListener("input", recompute);
+      });
+
+      window.addEventListener("resize", drawMorton);
+
+      recompute();
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>

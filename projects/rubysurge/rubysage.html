@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RubySage — 4D Origin-Emitted Fluid Mechanics &amp; RANDU Trajectory Simulator</title>
+  <style>
+    :root {
+      --bg: #07090d;
+      --surface: #0e131c;
+      --surface-2: #141b27;
+      --border: #1e293b;
+      --text: #e6edf7;
+      --muted: #93a4bc;
+      --cyan: #00e5ff;
+      --purple: #a855f7;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --rose: #f43f5e;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.5;
+      padding: 0.85rem;
+      padding-bottom: 3rem;
+    }
+
+    .shell {
+      max-width: 1340px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.95rem;
+    }
+
+    header {
+      background: linear-gradient(135deg, rgba(14, 19, 28, 0.96), rgba(20, 27, 39, 0.96));
+      border: 1px solid var(--border);
+      border-radius: 0.85rem;
+      padding: 1rem 1.2rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+    }
+
+    h1 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      background: linear-gradient(90deg, var(--cyan), #c084fc);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      font-family: var(--mono);
+      font-size: 0.73rem;
+    }
+
+    .pill {
+      background: #06080c;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 0.3rem 0.7rem;
+      color: var(--cyan);
+    }
+
+    .tabs {
+      display: flex;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0.75rem;
+      padding: 0.35rem;
+    }
+
+    .tab-btn {
+      flex: 1 1 180px;
+      padding: 0.55rem 0.9rem;
+      border-radius: 0.55rem;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn.active {
+      background: linear-gradient(135deg, rgba(0, 229, 255, 0.16), rgba(168, 85, 247, 0.2));
+      border-color: var(--cyan);
+      color: #fff;
+    }
+
+    .panel-section {
+      display: none;
+      flex-direction: column;
+      gap: 0.95rem;
+    }
+
+    .panel-section.active {
+      display: flex;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 0.85rem;
+      padding: 1rem 1.1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      padding-bottom: 0.55rem;
+      border-bottom: 1px solid rgba(30, 41, 59, 0.85);
+    }
+
+    .card-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 0.8rem;
+      align-items: end;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.3rem;
+    }
+
+    .field label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+
+    input[type="number"], select, input[type="range"] {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 0.5rem;
+      padding: 0.45rem 0.65rem;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+    }
+
+    input[type="range"] {
+      padding: 0.2rem 0;
+      accent-color: var(--cyan);
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+
+    button.btn {
+      padding: 0.48rem 0.85rem;
+      border-radius: 0.5rem;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    button.btn:hover {
+      border-color: var(--cyan);
+      color: #fff;
+    }
+
+    button.btn.primary {
+      background: linear-gradient(135deg, rgba(0, 229, 255, 0.2), rgba(168, 85, 247, 0.24));
+      border-color: var(--cyan);
+      color: #fff;
+    }
+
+    .dual-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 0.9rem;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      background: #05070b;
+      border: 1px solid var(--border);
+      border-radius: 0.65rem;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      touch-action: none;
+    }
+
+    .hud {
+      position: absolute;
+      top: 0.55rem;
+      left: 0.65rem;
+      right: 0.65rem;
+      display: flex;
+      justify-content: space-between;
+      pointer-events: none;
+      font-family: var(--mono);
+      font-size: 0.69rem;
+      color: var(--muted);
+    }
+
+    .hud-bottom {
+      position: absolute;
+      bottom: 0.5rem;
+      left: 0.65rem;
+      right: 0.65rem;
+      display: flex;
+      justify-content: space-between;
+      pointer-events: none;
+      font-family: var(--mono);
+      font-size: 0.67rem;
+      color: var(--muted);
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 0.65rem;
+      font-family: var(--mono);
+    }
+
+    .metric {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 0.6rem;
+      padding: 0.65rem 0.75rem;
+    }
+
+    .metric .lbl {
+      font-size: 0.66rem;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .metric .val {
+      font-size: 1.0rem;
+      font-weight: 700;
+      margin-top: 0.15rem;
+    }
+
+    .metric .sub {
+      font-size: 0.67rem;
+      color: var(--muted);
+      margin-top: 0.1rem;
+    }
+
+    .cyan { color: var(--cyan); }
+    .purple { color: var(--purple); }
+    .emerald { color: var(--emerald); }
+    .amber { color: var(--amber); }
+    .rose { color: var(--rose); }
+
+    .thesis-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 0.85rem;
+    }
+
+    .thesis-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 0.65rem;
+      padding: 0.95rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    .thesis-card h3 {
+      font-size: 0.88rem;
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .thesis-card p {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .formula-banner {
+      background: var(--surface-2);
+      border: 1px solid rgba(0, 229, 255, 0.3);
+      border-radius: 0.65rem;
+      padding: 0.8rem 1rem;
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      color: var(--text);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.6rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <div class="brand-row">
+        <svg width="36" height="36" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <defs>
+            <linearGradient id="rubyFacet" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#ff758f"></stop>
+              <stop offset="50%" stop-color="#f43f5e"></stop>
+              <stop offset="100%" stop-color="#881337"></stop>
+            </linearGradient>
+            <linearGradient id="waveCyan" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#00e5ff"></stop>
+              <stop offset="100%" stop-color="#a78bfa"></stop>
+            </linearGradient>
+          </defs>
+          <polygon points="32,7 50,18 55,34 32,57 9,34 14,18" fill="url(#rubyFacet)" stroke="#fda4af" stroke-width="1.6"></polygon>
+          <path d="M5 33 Q12 19 19 33 T33 33 T47 33 T59 33" fill="none" stroke="#090b10" stroke-width="4.2" stroke-linecap="round"></path>
+          <path d="M5 33 Q12 19 19 33 T33 33 T47 33 T59 33" fill="none" stroke="url(#waveCyan)" stroke-width="2.4" stroke-linecap="round"></path>
+        </svg>
+        <div>
+          <h1>RubySage — 4D Origin-Emitted Fluid Mechanics &amp; RANDU Trajectory Simulator</h1>
+          <p class="subtitle">Randomly Launched 4D Trajectories from Point of Origin (0, 0, 0, t₀): Incompressible Water Mechanics vs. Compressible Air / RANDU</p>
+        </div>
+      </div>
+      <div class="pill-row">
+        <span class="pill" id="originPill">Origin: (0, 0, 0, t₀) · 96 Streams</span>
+        <span class="pill" style="color:var(--emerald);" id="reynoldsPill">Water Re ≈ 1.4×10⁴ · K = 2.2 GPa</span>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="sim-tab" type="button">01 4D Origin Trajectories (Water vs. Air/RANDU)</button>
+      <button class="tab-btn" data-tab="morton-tab" type="button">02 4D Morton-Z Worldlines &amp; State Collapse</button>
+      <button class="tab-btn" data-tab="theory-tab" type="button">03 Navier-Stokes, Bulk Modulus &amp; 4D Spacetime</button>
+    </nav>
+
+    <!-- TAB 1: 4D ORIGIN TRAJECTORIES -->
+    <section class="panel-section active" id="sim-tab">
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">4D Origin Emission Controls — (x(t), y(t), z(t), t)</div>
+          <div class="btn-row">
+            <button class="btn primary" id="relaunchBtn" type="button">↻ Emit New Random 4D Trajectories from Origin</button>
+            <button class="btn" id="toggleAnimBtn" type="button">❚❚ Pause 4D Orbit</button>
+            <button class="btn" id="snapRanduBtn" type="button">Snap RANDU Plane Normal</button>
+          </div>
+        </div>
+
+        <div class="controls">
+          <div class="field">
+            <label for="seedInput">Launch Seed (Random Origin Angles)</label>
+            <input type="number" id="seedInput" value="48271" min="1" max="2147483647" />
+          </div>
+          <div class="field">
+            <label for="impulseSlider">Origin Impulse / Acoustic Energy (J)</label>
+            <input type="range" id="impulseSlider" min="0.20" max="1.60" step="0.05" value="0.85" />
+          </div>
+          <div class="field">
+            <label for="wAngleSlider">4D Spacetime Rotation θ₄ (x–t / z–t)</label>
+            <input type="range" id="wAngleSlider" min="0" max="6.283" step="0.02" value="0.58" />
+          </div>
+          <div class="field">
+            <label for="timeCursorSlider">4th-Dim Time Slice Cursor (t / T)</label>
+            <input type="range" id="timeCursorSlider" min="0.05" max="1.00" step="0.01" value="1.00" />
+          </div>
+        </div>
+
+        <div class="dual-grid">
+          <div class="canvas-wrap">
+            <canvas id="water4dCanvas" height="380"></canvas>
+            <div class="hud">
+              <span class="cyan">WATER FLUID (ρ=998 kg/m³, K=2.2 GPa, ν=1.0×10⁻⁶ m²/s)</span>
+              <span id="waterHudStat">Coherent 4D Worldlines</span>
+            </div>
+            <div class="hud-bottom">
+              <span>Origin (0,0,0,t₀) → Advection + Vorticity + Acoustic c=1482 m/s</span>
+              <span class="emerald">Green = Bulk Volume Junctures</span>
+            </div>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="randu4dCanvas" height="380"></canvas>
+            <div class="hud">
+              <span class="rose">COMPRESSIBLE AIR + RANDU (ρ=1.2 kg/m³, K=142 kPa)</span>
+              <span id="randuHudStat">Dispersion &amp; 15-Plane Lock</span>
+            </div>
+            <div class="hud-bottom">
+              <span>Origin (0,0,0,t₀) → High Compressibility + RANDU Recurrence</span>
+              <span class="amber">Amber = Early Dispersion / State Collapse</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric">
+            <div class="lbl">Water Trajectory Survival (4D)</div>
+            <div class="val cyan" id="mWaterSurvival">—</div>
+            <div class="sub">Coherent worldlines intact before bulk volume shift</div>
+          </div>
+          <div class="metric">
+            <div class="lbl">Air/RANDU Survival (4D)</div>
+            <div class="val rose" id="mRanduSurvival">—</div>
+            <div class="sub">Trajectories collapsed/dispersed by perturbation</div>
+          </div>
+          <div class="metric">
+            <div class="lbl">Water 16³ / 4D Occupancy</div>
+            <div class="val cyan" id="mWaterOcc">—</div>
+            <div class="sub">Tightly coupled path = open juncture headroom</div>
+          </div>
+          <div class="metric">
+            <div class="lbl">Air/RANDU 16³ / 4D Occupancy</div>
+            <div class="val rose" id="mRanduOcc">—</div>
+            <div class="sub">Dispersed scatter + planar LCG lattice</div>
+          </div>
+          <div class="metric">
+            <div class="lbl">Water Bulk-Volume Junctures</div>
+            <div class="val emerald" id="mWaterJunc">—</div>
+            <div class="sub">Wave-crest / vortex collisions requiring mass transport</div>
+          </div>
+          <div class="metric">
+            <div class="lbl">Air/RANDU Dispersion Events</div>
+            <div class="val amber" id="mRanduJunc">—</div>
+            <div class="sub">Low-inertia pressure scatter &amp; algebraic hits</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: 4D MORTON-Z WORLDLINES -->
+    <section class="panel-section" id="morton-tab">
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">4D Morton-Z Worldline Index &amp; Trajectory Cohesion Over Time t</div>
+          <span style="font-family:var(--mono); font-size:0.74rem; color:var(--muted);">Z₄D(x(t), y(t), z(t), t) — 8-bit × 4D Interleave</span>
+        </div>
+
+        <div class="formula-banner">
+          <span>Du/Dt = −(1/ρ)∇p + ν∇²u + g &nbsp;|&nbsp; c_water = √(K/ρ) ≈ 1,482 m/s vs. c_air ≈ 343 m/s</span>
+          <span class="emerald">Lower Z₄D jump discontinuity = higher fluid trajectory continuity</span>
+        </div>
+
+        <div class="canvas-wrap">
+          <canvas id="mortonWaveCanvas" height="300"></canvas>
+          <div class="hud">
+            <span><span class="cyan">■ Water 4D Worldline Z-Trace</span> &nbsp;|&nbsp; <span class="rose">■ Air / RANDU 4D Dispersed Z-Trace</span></span>
+            <span>Green = Coherent 4D Juncture · Amber = Collapse/Dispersion Point</span>
+          </div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric">
+            <div class="lbl">Water Mean Z₄D Step Jump</div>
+            <div class="val cyan" id="mWaterZJump">—</div>
+            <div class="sub">Smooth Lagrangian advection across 4D cells</div>
+          </div>
+          <div class="metric">
+            <div class="lbl">Air/RANDU Mean Z₄D Step Jump</div>
+            <div class="val rose" id="mRanduZJump">—</div>
+            <div class="sub">Erratic dispersion &amp; modular jumps</div>
+          </div>
+          <div class="metric">
+            <div class="lbl">Water 4D Morton-Z Entropy</div>
+            <div class="val purple" id="mWaterEntropy">—</div>
+            <div class="sub">Structured hydrodynamic coherence</div>
+          </div>
+          <div class="metric">
+            <div class="lbl">Air/RANDU 4D Morton-Z Entropy</div>
+            <div class="val amber" id="mRanduEntropy">—</div>
+            <div class="sub">Uniform dispersion across Z-buckets</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: NAVIER-STOKES & 4D SPACETIME -->
+    <section class="panel-section" id="theory-tab">
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">Fluid Mechanics &amp; 4D Spacetime Physics Behind RubySage</div>
+        </div>
+
+        <div class="thesis-grid">
+          <div class="thesis-card">
+            <h3><span class="cyan">01</span> Bulk Modulus &amp; Why Acoustic Waves Alone Do Not Collapse Water</h3>
+            <p>
+              Water has a bulk modulus <code style="color:var(--cyan);">K ≈ 2.2 GPa</code> and density <code style="color:var(--cyan);">ρ ≈ 998 kg/m³</code>, roughly <code style="color:var(--cyan);">15,000×</code> stiffer than air (<code style="color:var(--rose);">K ≈ 142 kPa</code>, <code style="color:var(--rose);">ρ ≈ 1.2 kg/m³</code>). A passing sound wave creates rapid acoustic pressure ripples (<code style="color:var(--cyan);">c ≈ 1,482 m/s</code>) with micrometer particle excursions—it does <strong>not</strong> displace bulk water volume. Water trajectories only deform or collapse when macroscopic momentum and volume actually move (<code style="color:var(--cyan);">ρ(u·∇)u</code>).
+            </p>
+          </div>
+
+          <div class="thesis-card">
+            <h3><span class="rose">02</span> Why Air &amp; RANDU Disperse and Collapse Early</h3>
+            <p>
+              Because air has low inertia and high compressibility, small pressure gradients and turbulent eddies immediately alter local density and spread—dispersing trajectories emitted from the origin. When combined with <strong>RANDU</strong> (<code style="color:var(--rose);">sₙ₊₁ = 65539·sₙ mod 2³¹</code>), steps are further locked onto <code style="color:var(--rose);">15</code> parallel planes (<code style="color:var(--rose);">xₙ₊₂ − 6xₙ₊₁ + 9xₙ ≡ 0</code>), producing scattered hits without physical fluid continuity.
+            </p>
+          </div>
+
+          <div class="thesis-card">
+            <h3><span class="emerald">03</span> Origin-Emitted Trajectories &amp; Headroom</h3>
+            <p>
+              Launching <code style="color:var(--emerald);">96</code> randomized trajectories from a common origin <code style="color:var(--emerald);">(0, 0, 0, t₀)</code> shows that coupled water worldlines stay clustered along vortex and wave-front filaments (~18–25% 3D voxel occupancy). That concentration leaves open phase-space headroom where genuine bulk-volume junctures form without premature dispersion.
+            </p>
+          </div>
+
+          <div class="thesis-card">
+            <h3><span class="purple">04</span> Why Spacetime Must Be 4D `(x, y, z, t)`</h3>
+            <p>
+              In fluid mechanics, the material derivative <code style="color:var(--purple);">Du/Dt = ∂u/∂t + (u·∇)u</code> explicitly couples temporal evolution <code style="color:var(--purple);">∂/∂t</code> with spatial advection <code style="color:var(--purple);">(u·∇)</code>. A 3D snapshot erases propagation speed (<code style="color:var(--cyan);">1,482 m/s</code> vs. <code style="color:var(--rose);">343 m/s</code>), causality from the origin, and the distinction between gradual dispersion and true volume-driven collapse.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (function() {
+      "use strict";
+
+      // Physical fluid constants (20 °C)
+      const RHO_WATER = 998.2;     // kg/m^3
+      const K_WATER = 2.2e9;       // Pa (Bulk modulus)
+      const NU_WATER = 1.004e-6;   // m^2/s (Kinematic viscosity)
+      const C_WATER = Math.sqrt(K_WATER / RHO_WATER); // ~1484.6 m/s
+
+      const RHO_AIR = 1.204;       // kg/m^3
+      const K_AIR = 1.42e5;        // Pa (Adiabatic bulk modulus)
+      const NU_AIR = 1.516e-5;     // m^2/s
+      const C_AIR = Math.sqrt(K_AIR / RHO_AIR);       // ~343.4 m/s
+
+      const NUM_STREAMS = 96;      // Trajectories launched from origin (0,0,0,t0)
+      const STEPS_PER_STREAM = 64; // Time steps per 4D worldline (6,144 4D states)
+
+      let seed = 48271;
+      let impulseEnergy = 0.85;
+      let wAngle = 0.58;
+      let timeCursor = 1.0;
+      let animRunning = true;
+      let rotY = 0.64;
+      let rotX = 0.32;
+
+      let waterSim = null;
+      let randuSim = null;
+
+      function morton4D(x, y, z, w) {
+        let code = 0;
+        for (let b = 0; b < 8; b++) {
+          const bx = (x >>> b) & 1;
+          const by = (y >>> b) & 1;
+          const bz = (z >>> b) & 1;
+          const bw = (w >>> b) & 1;
+          code |= ((bx << 3) | (by << 2) | (bz << 1) | bw) << (b * 4);
+        }
+        return code >>> 0;
+      }
+
+      // Unbiased PRNG for randomizing initial spherical launch vectors from origin (0,0,0,t0)
+      function makeOriginRng(s) {
+        let state = (s ^ 0x9e3779b9) >>> 0;
+        return () => {
+          state = (state + 0x6d2b79f5) >>> 0;
+          let t = Math.imul(state ^ (state >>> 15), 1 | state);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296.0;
+        };
+      }
+
+      // RANDU PRNG for air/LCG trajectory perturbations
+      function makeRandu(s) {
+        let st = ((s | 1) & 0x7fffffff) || 1;
+        return () => {
+          st = Math.imul(65539, st) & 0x7fffffff;
+          return (st / 1073741824.0) - 1.0;
+        };
+      }
+
+      // Simulate 96 4D fluid trajectories launched randomly from origin (0,0,0,t0)
+      function simulateOriginFluid(isWater) {
+        const originRng = makeOriginRng(seed);
+        const randu = makeRandu(seed);
+
+        const streams = [];
+        const vox3 = new Uint8Array(4096);
+        const vox4 = new Set();
+        const mortonHist = new Uint16Array(256);
+        const avgZTrace = new Float32Array(STEPS_PER_STREAM);
+        const junctures = [];
+        const collapses = [];
+
+        let occ3 = 0;
+        let survivedCount = 0;
+        let zJumpSum = 0;
+        let zJumpPairs = 0;
+        let totalSamples = 0;
+
+        // Dimensionless stiffness & inertia coupling ratio
+        const bulkStiffnessFactor = isWater
+          ? Math.min(1.0, Math.log10(K_WATER / K_AIR) / 4.5) // High resistance to acoustic-only collapse
+          : 0.14;                                            // Low resistance in compressible air
+
+        const viscDamping = isWater ? 0.018 : 0.065;
+        const speedScale = isWater ? (C_WATER / 1500.0) : (C_AIR / 1500.0);
+
+        for (let m = 0; m < NUM_STREAMS; m++) {
+          // Random isotropic unit direction from origin (0,0,0)
+          const u1 = originRng();
+          const u2 = originRng();
+          const theta = 2 * Math.PI * u1;
+          const phi = Math.acos(2 * u2 - 1);
+          const dx0 = Math.sin(phi) * Math.cos(theta);
+          const dy0 = Math.sin(phi) * Math.sin(theta);
+          const dz0 = Math.cos(phi);
+
+          // Staggered emission time t0 near origin
+          const t0 = originRng() * 0.12;
+          const v0 = (0.45 + 0.55 * originRng()) * (0.55 + 0.65 * impulseEnergy);
+
+          let x = 0, y = 0, z = 0;
+          let vx = dx0 * v0 * (0.65 + 0.35 * speedScale);
+          let vy = dy0 * v0 * (0.65 + 0.35 * speedScale);
+          let vz = dz0 * v0 * (0.65 + 0.35 * speedScale);
+
+          let collapsed = false;
+          let collapseStep = -1;
+          let prevZNorm = 0;
+          const pts = [];
+
+          // Coupled vortex filament phase for water hydrodynamic coherence
+          const vortexPhase = (m % 8) * (Math.PI / 4);
+
+          for (let step = 0; step < STEPS_PER_STREAM; step++) {
+            const tau = step / (STEPS_PER_STREAM - 1);
+            const t4 = Math.min(1.0, t0 + tau * (1.0 - t0));
+            const dt = 0.022;
+
+            if (isWater) {
+              // Incompressible Navier-Stokes inspired Lagrangian step:
+              // Rotational Kelvin-vortex curl + viscous drag + buoyancy/gravity
+              const r2 = x * x + y * y + z * z;
+              const swirl = 1.35 * Math.exp(-r2 * 1.4) * impulseEnergy;
+              const curlX = -y * swirl * Math.cos(vortexPhase + tau * 4.0);
+              const curlY = x * swirl * Math.sin(vortexPhase + tau * 4.0);
+              const curlZ = -0.18 * impulseEnergy; // Gravity / hydrostatic return
+
+              vx = vx * (1 - viscDamping) + curlX * dt;
+              vy = vy * (1 - viscDamping) + curlY * dt;
+              vz = vz * (1 - viscDamping) + curlZ * dt;
+
+              // Acoustic pressure ripple rides on water without collapsing bulk trajectory
+              // unless actual bulk volume momentum exceeds stiffness threshold
+              const acousticRipple = 0.03 * Math.sin(24 * tau + m) * impulseEnergy;
+              x += (vx + dx0 * acousticRipple) * dt;
+              y += (vy + dy0 * acousticRipple) * dt;
+              z += (vz + dz0 * acousticRipple) * dt;
+
+              const bulkDisp = Math.hypot(x, y, z);
+              // Water only collapses when high impulse moves macroscopic volume past boundary
+              if (!collapsed && bulkDisp > 0.78 && impulseEnergy > 1.05 && tau > 0.55) {
+                collapsed = true;
+                collapseStep = step;
+                collapses.push({ x, y, z, t: t4, step });
+              }
+            } else {
+              // Compressible air + RANDU algebraic perturbation:
+              // Low bulk modulus means acoustic/pressure fluctuations immediately scatter spread
+              const rx = randu();
+              const ry = randu();
+              const rz = randu();
+              const dispersionGain = (0.42 + 0.55 * impulseEnergy) * (1.0 - bulkStiffnessFactor);
+
+              vx = vx * (1 - viscDamping) + rx * dispersionGain * 0.35;
+              vy = vy * (1 - viscDamping) + ry * dispersionGain * 0.35;
+              vz = vz * (1 - viscDamping) + rz * dispersionGain * 0.35;
+
+              x += vx * dt + rx * 0.055 * impulseEnergy;
+              y += vy * dt + ry * 0.055 * impulseEnergy;
+              z += vz * dt + rz * 0.055 * impulseEnergy;
+
+              // Air state collapses/disperses rapidly once spread diverges from origin cone
+              const radialSpread = Math.hypot(x - dx0 * v0 * tau * 0.8, y - dy0 * v0 * tau * 0.8, z - dz0 * v0 * tau * 0.8);
+              if (!collapsed && (radialSpread > 0.24 || Math.abs(rx - rz) > 1.45)) {
+                collapsed = true;
+                collapseStep = step;
+                collapses.push({ x, y, z, t: t4, step });
+              }
+            }
+
+            // Clamp to normalized [-1, 1] 4D domain
+            const cx = Math.max(-0.98, Math.min(0.98, x));
+            const cy = Math.max(-0.98, Math.min(0.98, y));
+            const cz = Math.max(-0.98, Math.min(0.98, z));
+            const cw = t4 * 2.0 - 1.0; // 4th dimension: normalized spacetime coordinate
+
+            pts.push({ x: cx, y: cy, z: cz, w: cw, t: t4, collapsed });
+
+            // 16^3 and 4D occupancy
+            const bx = Math.min(15, Math.max(0, Math.floor(((cx + 1) * 0.5) * 16)));
+            const by = Math.min(15, Math.max(0, Math.floor(((cy + 1) * 0.5) * 16)));
+            const bz = Math.min(15, Math.max(0, Math.floor(((cz + 1) * 0.5) * 16)));
+            const bw = Math.min(15, Math.max(0, Math.floor(((cw + 1) * 0.5) * 16)));
+
+            const idx3 = (bx << 8) | (by << 4) | bz;
+            if (!vox3[idx3]) { vox3[idx3] = 1; occ3++; }
+            vox4.add((idx3 << 4) | bw);
+
+            // 4D Morton-Z index
+            const mx = Math.min(255, Math.max(0, Math.floor(((cx + 1) * 0.5) * 256)));
+            const my = Math.min(255, Math.max(0, Math.floor(((cy + 1) * 0.5) * 256)));
+            const mz = Math.min(255, Math.max(0, Math.floor(((cz + 1) * 0.5) * 256)));
+            const mw = Math.min(255, Math.max(0, Math.floor(((cw + 1) * 0.5) * 256)));
+            const zNorm = morton4D(mx, my, mz, mw) / 4294967295.0;
+
+            avgZTrace[step] += zNorm / NUM_STREAMS;
+            mortonHist[Math.min(255, Math.floor(zNorm * 256))]++;
+            totalSamples++;
+
+            if (step > 0) {
+              zJumpSum += Math.abs(zNorm - prevZNorm);
+              zJumpPairs++;
+            }
+            prevZNorm = zNorm;
+
+            // Counter-phase juncture detection (+Psi crest & -Psi trough across 4D coordinates)
+            const crest = Math.max(0, cx, cy, cz, cw);
+            const trough = Math.max(0, -cx, -cy, -cz, -cw);
+            if (crest >= 0.24 && trough >= 0.24 && Math.abs(cw - cx) >= 0.22) {
+              junctures.push({ x: cx, y: cy, z: cz, w: cw, t: t4, step });
+            }
+          }
+
+          if (!collapsed) survivedCount++;
+          streams.push({ pts, collapsed, collapseStep });
+        }
+
+        let entropy = 0;
+        for (let b = 0; b < 256; b++) {
+          if (mortonHist[b] > 0) {
+            const p = mortonHist[b] / totalSamples;
+            entropy -= p * Math.log2(p);
+          }
+        }
+
+        return {
+          streams,
+          occ3Pct: (occ3 / 4096) * 100,
+          occ4Count: vox4.size,
+          survivalPct: (survivedCount / NUM_STREAMS) * 100,
+          survivedCount,
+          avgZTrace,
+          zJumpAvg: zJumpSum / Math.max(1, zJumpPairs),
+          junctures,
+          collapses,
+          entropy
+        };
+      }
+
+      function recomputeAll() {
+        seed = Math.max(1, parseInt(document.getElementById("seedInput").value, 10) || 48271);
+        impulseEnergy = parseFloat(document.getElementById("impulseSlider").value) || 0.85;
+        wAngle = parseFloat(document.getElementById("wAngleSlider").value) || 0.58;
+        timeCursor = parseFloat(document.getElementById("timeCursorSlider").value) || 1.0;
+
+        const reApprox = Math.round((impulseEnergy * 0.014) / NU_WATER);
+        document.getElementById("reynoldsPill").textContent = `Water Re ≈ ${reApprox.toLocaleString()} · K = 2.2 GPa`;
+
+        waterSim = simulateOriginFluid(true);
+        randuSim = simulateOriginFluid(false);
+
+        document.getElementById("mWaterSurvival").textContent = `${waterSim.survivalPct.toFixed(1)}% (${waterSim.survivedCount}/${NUM_STREAMS})`;
+        document.getElementById("mRanduSurvival").textContent = `${randuSim.survivalPct.toFixed(1)}% (${randuSim.survivedCount}/${NUM_STREAMS})`;
+
+        document.getElementById("mWaterOcc").textContent = `${waterSim.occ3Pct.toFixed(1)}% (3D) · ${waterSim.occ4Count} 4D`;
+        document.getElementById("mRanduOcc").textContent = `${randuSim.occ3Pct.toFixed(1)}% (3D) · ${randuSim.occ4Count} 4D`;
+
+        document.getElementById("mWaterJunc").textContent = `${waterSim.junctures.length} Junctures`;
+        document.getElementById("mRanduJunc").textContent = `${randuSim.collapses.length} Collapses / ${randuSim.junctures.length} Hits`;
+
+        document.getElementById("mWaterZJump").textContent = waterSim.zJumpAvg.toFixed(4);
+        document.getElementById("mRanduZJump").textContent = randuSim.zJumpAvg.toFixed(4);
+        document.getElementById("mWaterEntropy").textContent = `${waterSim.entropy.toFixed(2)} bits`;
+        document.getElementById("mRanduEntropy").textContent = `${randuSim.entropy.toFixed(2)} bits`;
+
+        drawMortonChart();
+      }
+
+      function project4D(pt, width, height) {
+        const cw = Math.cos(wAngle);
+        const sw = Math.sin(wAngle);
+
+        // 4D rotation coupling spatial x with 4th dimension w (spacetime t)
+        const x4 = pt.x * cw - pt.w * sw * 0.45;
+        const w4 = pt.x * sw * 0.45 + pt.w * cw;
+
+        const dist4 = 2.8;
+        const p4 = dist4 / (dist4 - w4 * 0.55);
+        const x3 = x4 * p4;
+        const y3 = pt.y * p4;
+        const z3 = pt.z * p4;
+
+        const cy = Math.cos(rotY), sy = Math.sin(rotY);
+        const cx = Math.cos(rotX), sx = Math.sin(rotX);
+
+        const rx = x3 * cy - z3 * sy;
+        const rz1 = x3 * sy + z3 * cy;
+        const ry = y3 * cx - rz1 * sx;
+        const rz = y3 * sx + rz1 * cx;
+
+        const p3 = 3.2 / (3.2 + rz * 0.45);
+        const scale = Math.min(width, height) * 0.34;
+        return {
+          sx: width * 0.5 + rx * scale * p3,
+          sy: height * 0.52 - ry * scale * p3
+        };
+      }
+
+      function drawOrigin4DCanvas(canvasId, sim, lineColor, collapseColor, isWater) {
+        const canvas = document.getElementById(canvasId);
+        if (!canvas || !sim) return;
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        const w = Math.max(280, Math.floor(rect.width * dpr));
+        const h = Math.floor(380 * dpr);
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+        }
+
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#05070b";
+        ctx.fillRect(0, 0, w, h);
+
+        // Draw 4D tesseract bounding wireframe
+        const verts = [];
+        for (let i = 0; i < 16; i++) {
+          verts.push(project4D({
+            x: (i & 1) ? 0.9 : -0.9,
+            y: (i & 2) ? 0.9 : -0.9,
+            z: (i & 4) ? 0.9 : -0.9,
+            w: (i & 8) ? 0.9 : -0.9
+          }, w, h));
+        }
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
+        ctx.lineWidth = 1 * dpr;
+        ctx.beginPath();
+        for (let i = 0; i < 16; i++) {
+          for (let bit = 0; bit < 4; bit++) {
+            const j = i ^ (1 << bit);
+            if (i < j) {
+              ctx.moveTo(verts[i].sx, verts[i].sy);
+              ctx.lineTo(verts[j].sx, verts[j].sy);
+            }
+          }
+        }
+        ctx.stroke();
+
+        // Draw each trajectory launched from the point of origin (0,0,0,t0)
+        const maxStep = Math.max(1, Math.floor(timeCursor * (STEPS_PER_STREAM - 1)));
+        for (let m = 0; m < sim.streams.length; m++) {
+          const st = sim.streams[m];
+          ctx.beginPath();
+          ctx.strokeStyle = st.collapsed ? collapseColor : lineColor;
+          ctx.globalAlpha = st.collapsed ? 0.34 : 0.56;
+          ctx.lineWidth = (isWater ? 1.35 : 1.05) * dpr;
+
+          for (let s = 0; s <= maxStep; s++) {
+            const p2 = project4D(st.pts[s], w, h);
+            if (s === 0) ctx.moveTo(p2.sx, p2.sy);
+            else ctx.lineTo(p2.sx, p2.sy);
+          }
+          ctx.stroke();
+        }
+
+        // Highlight point of origin (0, 0, 0, t0)
+        const originPt = project4D({ x: 0, y: 0, z: 0, w: -0.9 }, w, h);
+        ctx.globalAlpha = 1.0;
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(originPt.sx, originPt.sy, 4.5 * dpr, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = lineColor;
+        ctx.lineWidth = 2 * dpr;
+        ctx.beginPath();
+        ctx.arc(originPt.sx, originPt.sy, 8.5 * dpr, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Draw markers: bulk volume junctures (water) vs early collapse points (air/RANDU)
+        if (isWater) {
+          ctx.fillStyle = "#10b981";
+          for (let k = 0; k < sim.junctures.length; k += 4) {
+            const j = sim.junctures[k];
+            if (j.step <= maxStep) {
+              const p2 = project4D(j, w, h);
+              ctx.beginPath();
+              ctx.arc(p2.sx, p2.sy, 2.3 * dpr, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        } else {
+          ctx.fillStyle = "#f59e0b";
+          for (let k = 0; k < sim.collapses.length; k++) {
+            const c = sim.collapses[k];
+            if (c.step <= maxStep) {
+              const p2 = project4D(c, w, h);
+              ctx.beginPath();
+              ctx.arc(p2.sx, p2.sy, 2.5 * dpr, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+      }
+
+      function drawMortonChart() {
+        const canvas = document.getElementById("mortonWaveCanvas");
+        if (!canvas || !waterSim || !randuSim) return;
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        const w = Math.max(280, Math.floor(rect.width * dpr));
+        const h = Math.floor(300 * dpr);
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+        }
+
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#05070b";
+        ctx.fillRect(0, 0, w, h);
+
+        // Air / RANDU mean 4D Morton-Z trajectory trace
+        ctx.strokeStyle = "#f43f5e";
+        ctx.lineWidth = 1.6 * dpr;
+        ctx.beginPath();
+        for (let s = 0; s < STEPS_PER_STREAM; s++) {
+          const x = (s / (STEPS_PER_STREAM - 1)) * w;
+          const y = h - 24 * dpr - randuSim.avgZTrace[s] * (h - 52 * dpr);
+          if (s === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // Water mean 4D Morton-Z trajectory trace
+        ctx.strokeStyle = "#00e5ff";
+        ctx.lineWidth = 2.0 * dpr;
+        ctx.beginPath();
+        for (let s = 0; s < STEPS_PER_STREAM; s++) {
+          const x = (s / (STEPS_PER_STREAM - 1)) * w;
+          const y = h - 24 * dpr - waterSim.avgZTrace[s] * (h - 52 * dpr);
+          if (s === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+
+      function animate() {
+        if (animRunning) {
+          rotY += 0.005;
+          wAngle = (wAngle + 0.0025) % (Math.PI * 2);
+          document.getElementById("wAngleSlider").value = wAngle.toFixed(2);
+        }
+        drawOrigin4DCanvas("water4dCanvas", waterSim, "#00e5ff", "#a855f7", true);
+        drawOrigin4DCanvas("randu4dCanvas", randuSim, "#f43f5e", "#f59e0b", false);
+        requestAnimationFrame(animate);
+      }
+
+      // Pointer drag orbit on both 4D canvases
+      ["water4dCanvas", "randu4dCanvas"].forEach(id => {
+        const el = document.getElementById(id);
+        let drag = false, lx = 0, ly = 0;
+        el.addEventListener("pointerdown", e => {
+          drag = true; animRunning = false;
+          document.getElementById("toggleAnimBtn").textContent = "▶ Resume 4D Orbit";
+          lx = e.clientX; ly = e.clientY;
+        });
+        window.addEventListener("pointermove", e => {
+          if (!drag) return;
+          rotY += (e.clientX - lx) * 0.008;
+          rotX = Math.max(-1.4, Math.min(1.4, rotX + (e.clientY - ly) * 0.008));
+          lx = e.clientX; ly = e.clientY;
+        });
+        window.addEventListener("pointerup", () => { drag = false; });
+      });
+
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+          document.querySelectorAll(".panel-section").forEach(p => p.classList.remove("active"));
+          btn.classList.add("active");
+          document.getElementById(btn.dataset.tab).classList.add("active");
+          if (btn.dataset.tab === "morton-tab") drawMortonChart();
+        });
+      });
+
+      document.getElementById("relaunchBtn").addEventListener("click", () => {
+        document.getElementById("seedInput").value = String(Math.floor(10000 + Math.random() * 900000));
+        recomputeAll();
+      });
+
+      document.getElementById("toggleAnimBtn").addEventListener("click", e => {
+        animRunning = !animRunning;
+        e.target.textContent = animRunning ? "❚❚ Pause 4D Orbit" : "▶ Resume 4D Orbit";
+      });
+
+      document.getElementById("snapRanduBtn").addEventListener("click", () => {
+        animRunning = false;
+        document.getElementById("toggleAnimBtn").textContent = "▶ Resume 4D Orbit";
+        const len = Math.hypot(9, -6, 1);
+        rotY = Math.atan2(9, 1);
+        rotX = Math.asin(6 / len);
+        wAngle = 0.0;
+        document.getElementById("wAngleSlider").value = "0.00";
+      });
+
+      ["seedInput", "impulseSlider", "wAngleSlider", "timeCursorSlider"].forEach(id => {
+        document.getElementById(id).addEventListener("input", recomputeAll);
+      });
+
+      window.addEventListener("resize", drawMortonChart);
+
+      recomputeAll();
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>
